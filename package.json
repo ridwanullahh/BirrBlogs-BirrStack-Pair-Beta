@@ -1,0 +1,14 @@
+{
+  "name": "birrblogs-birrstack-pair",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BirrBlogs blog platform — standalone BirrStack Server API backend (pair repo)",
+  "scripts": {
+    "start": "node apps/birrblogs/server.mjs",
+    "seed": "node apps/birrblogs/seed.mjs",
+    "check": "node --check apps/birrblogs/app.mjs && node --check apps/birrblogs/server.mjs",
+    "preflight": "node --check apps/birrblogs/app.mjs && node --check apps/birrblogs/server.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
