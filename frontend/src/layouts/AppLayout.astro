@@ -1,0 +1,130 @@
+---
+import '../styles/global.css';
+import Header from '@components/Header.astro';
+import Footer from '@components/Footer.astro';
+import BottomNav from '@components/BottomNav.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  ogImage?: string;
+  showHeader?: boolean;
+  showFooter?: boolean;
+  showBottomNav?: boolean;
+  maxWidth?: 'default' | 'narrow' | 'wide' | 'full';
+  noindex?: boolean;
+  /** Override the canonical URL (per-post SEO field). */
+  canonical?: string;
+  /** Full robots directive (e.g. "noindex, nofollow"). Overrides noindex. */
+  robots?: string;
+  /** Open Graph object type — posts pass 'article'. */
+  ogType?: 'website' | 'article';
+  /** ISO timestamp for article:published_time (ogType 'article'). */
+  publishedTime?: string;
+  /** Author display name for article:author (ogType 'article'). */
+  authorName?: string;
+  /** Alt text for the social-share image. */
+  ogImageAlt?: string;
+}
+
+const {
+  title = 'Birr Tech Blog — Read. Reflect. Grow.',
+  description = 'Birr Tech Blog is a modern publishing platform for the Ummah — thoughtful writing on faith, technology, and living with purpose.',
+  ogImage,
+  showHeader = true,
+  showFooter = true,
+  showBottomNav = true,
+  maxWidth = 'default',
+  noindex = false,
+  canonical,
+  robots,
+  ogType = 'website',
+  publishedTime,
+  authorName,
+  ogImageAlt,
+} = Astro.props;
+
+const appName = 'Birr Tech Blog';
+const siteBase = Astro.site?.toString() || 'https://birrblogs.pages.dev';
+const canonicalUrl = canonical
+  ? new URL(canonical, Astro.site ?? siteBase).toString()
+  : new URL(Astro.url.pathname, Astro.site ?? siteBase).toString();
+const robotsDirective = robots ?? (noindex ? 'noindex, nofollow' : undefined);
+
+// OG image: per-page override (relative paths resolved against the origin) with
+// the branded default as fallback, so every page has a complete share card.
+const ogImageUrl = new URL(ogImage ?? '/og-default.png', Astro.site ?? siteBase).toString();
+const ogImageAltText = ogImageAlt ?? `${appName} — ${title}`;
+
+const widthClass = {
+  default: 'max-w-6xl',
+  narrow: 'max-w-3xl',
+  wide: 'max-w-7xl',
+  full: 'max-w-full',
+}[maxWidth];
+---
+<!doctype html>
+<html lang="en" class="">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="generator" content={Astro.generator} />
+
+    <!-- Fleet contract: runtime API config (injected at build from CF Pages settings) -->
+    <script is:inline src="/app-config.js"></script>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#05B34D" />
+    <!-- Identity typefaces: Space Grotesk (display) + JetBrains Mono (metadata) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" />
+    <link rel="canonical" href={canonicalUrl} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {robotsDirective && <meta name="robots" content={robotsDirective} />}
+
+    <!-- RSS autodiscovery -->
+    <link rel="alternate" type="application/rss+xml" title={`${appName} — Latest articles`} href="/rss.xml" />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={appName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:alt" content={ogImageAltText} />
+    {ogType === 'article' && publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {ogType === 'article' && authorName && <meta property="article:author" content={authorName} />}
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAltText} />
+
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('hb-theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = stored ?? (prefersDark ? 'dark' : 'light');
+          if (theme === 'dark') document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-[100dvh] flex flex-col bg-background">
+    <a href="#main" class="sr-only sr-only-focusable">Skip to content</a>
+
+    {showHeader && <Header />}
+
+    <main id="main" class={`flex-1 w-full mx-auto ${widthClass} px-4 sm:px-6 ${showBottomNav ? 'pb-safe-nav md:pb-0' : ''} py-6 sm:py-8`}>
+      <slot />
+    </main>
+
+    {showFooter && <Footer />}
+    {showBottomNav && <BottomNav />}
+  </body>
+</html>

@@ -1,0 +1,43 @@
+---
+import { cn } from '@lib/utils';
+
+interface NavItem {
+  label: string;
+  href: string;
+  match: (p: string) => boolean;
+}
+
+const items: NavItem[] = [
+  { label: 'Home', href: '/', match: (p) => p === '/' },
+  { label: 'Explore', href: '/blog', match: (p) => p.startsWith('/blog') || p.startsWith('/category') || p.startsWith('/tag') },
+  { label: 'Saved', href: '/account/bookmarks', match: (p) => p.startsWith('/account') },
+  { label: 'Admin', href: '/admin', match: (p) => p.startsWith('/admin') },
+];
+
+const pathname = Astro.url.pathname;
+---
+<nav
+  class="md:hidden fixed bottom-0 left-0 right-0 z-50 pb-safe"
+  aria-label="Mobile navigation"
+>
+  <div class="glass border-t border-border">
+    <div class="mx-auto flex h-14 max-w-md items-stretch justify-around px-2">
+      {items.map((item) => {
+        const active = item.match(pathname);
+        return (
+          <a
+            href={item.href}
+            class={cn(
+              'flex flex-1 flex-col items-center justify-center gap-1 rounded-lg tap transition-colors',
+              active ? 'text-primary' : 'text-muted hover:text-foreground'
+            )}
+            aria-current={active ? 'page' : undefined}
+          >
+            <span class={cn('h-1 w-6 rounded-full transition-all', active ? 'bg-primary' : 'bg-transparent')} aria-hidden="true"></span>
+            <span class="text-[11px] font-semibold">{item.label}</span>
+          </a>
+        );
+      })}
+    </div>
+  </div>
+</nav>

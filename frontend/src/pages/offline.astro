@@ -1,0 +1,13 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+---
+<AppLayout title="Offline — Birr Tech Blog" description="You are offline." maxWidth="narrow" showFooter={false} noindex>
+  <div class="flex min-h-[70dvh] items-center justify-center py-10">
+    <div class="text-center max-w-sm">
+      <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl text-3xl text-white font-black" style="background: linear-gradient(135deg, var(--color-primary), var(--color-accent));">H</div>
+      <h1 class="text-2xl font-black tracking-tight">You are offline</h1>
+      <p class="mt-2 text-sm text-muted">No connection right now. Previously visited articles remain available from your device cache — bookmark reads while online to keep them saved.</p>
+      <a href="/" class="mt-6 inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white" style="background: var(--color-primary);">Try again</a>
+    </div>
+  </div>
+</AppLayout>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BismiLLAH — static RSS feed. The BirrBlogs frontend is a CF Pages
+     zero-worker static shell: full post feeds cannot be generated at build
+     time without fetching, so this feed carries the channel metadata and
+     points readers to /blog for the latest articles. -->
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Birr Tech Blog — Latest articles</title>
+    <link>https://birrblogs.pages.dev/blog</link>
+    <description>Thoughtful, halal-first technology writing — tutorials, reviews, and news for builders who value barakah in their craft. Read the latest articles at https://birrblogs.pages.dev/blog (this static feed intentionally does not bake post URLs).</description>
+    <language>en</language>
+    <atom:link href="https://birrblogs.pages.dev/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Latest articles — read on Birr Tech Blog</title>
+      <link>https://birrblogs.pages.dev/blog</link>
+      <guid isPermaLink="true">https://birrblogs.pages.dev/blog</guid>
+      <description>All published articles are served live from the BirrStack pair backend at /blog — open the blog for the newest posts.</description>
+    </item>
+  </channel>
+</rss>

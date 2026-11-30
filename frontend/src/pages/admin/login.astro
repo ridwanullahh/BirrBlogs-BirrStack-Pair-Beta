@@ -1,0 +1,136 @@
+---
+/**
+ * Admin Login Page — CF Pages zero-worker static build.
+ * Posts to the BirrStack pair backend (/api/auth/login); on success the fleet
+ * JWT is stored client-side (localStorage birrblogs_token) and the user is
+ * redirected to the admin SPA.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Admin Login — Birr Tech Blog">
+  <div class="min-h-screen flex items-center justify-center p-4" style="background: var(--color-background);">
+    <div class="rounded-2xl border border-border bg-surface p-8 w-full max-w-md fade-in">
+      <!-- Logo -->
+      <div class="flex flex-col items-center mb-8">
+        <span class="flex h-12 w-12 items-center justify-center rounded-xl text-white font-black mb-4" style="background: linear-gradient(135deg, var(--color-primary), var(--color-accent));">B</span>
+        <h1 class="text-2xl font-bold">Admin Panel</h1>
+        <p class="text-sm mt-1" style="color: var(--color-muted);">Sign in to manage Birr Tech Blog</p>
+      </div>
+
+      <!-- Already signed in? -->
+      <div id="already-in" class="hidden mb-5 p-3 rounded-lg text-sm text-center" style="background: rgb(5,179,77,0.1); color: var(--color-primary);">
+        You already have an active session. <a href="/admin#/" class="underline font-medium">Go to dashboard</a>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="space-y-5" novalidate>
+        <div>
+          <label for="email" class="block text-sm font-medium mb-1.5">Email Address</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            autocomplete="email"
+            class="w-full h-11 px-4 rounded-xl border border-border bg-surface text-sm text-foreground"
+            placeholder="admin@birrtech.test"
+          />
+        </div>
+
+        <div>
+          <label for="password" class="block text-sm font-medium mb-1.5">Password</label>
+          <div class="relative">
+            <input
+              type="password"
+              id="password"
+              name="password"
+              required
+              autocomplete="current-password"
+              class="w-full h-11 px-4 pr-12 rounded-xl border border-border bg-surface text-sm text-foreground"
+              placeholder="Enter your password"
+            />
+            <button type="button" id="toggle-password" class="absolute right-3 top-1/2 -translate-y-1/2 p-1" style="color: var(--color-muted);" aria-label="Toggle password visibility">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eye-open"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="eye-closed" style="display:none;"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="error-message" class="hidden text-sm p-3 rounded-lg" style="background: rgb(220,38,38,0.1); color: var(--color-error, #DC2626);"></div>
+
+        <button type="submit" id="login-btn" class="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary-strong transition-colors tap">
+          Sign In
+        </button>
+
+        <div class="text-center">
+          <a href="/" class="text-sm" style="color: var(--color-muted);">Back to website</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    import { apiPost, setToken, getToken } from '@lib/api-fleet';
+
+    const form = document.getElementById('login-form') as HTMLFormElement;
+    const errorEl = document.getElementById('error-message') as HTMLDivElement;
+    const loginBtn = document.getElementById('login-btn') as HTMLButtonElement;
+    const togglePw = document.getElementById('toggle-password');
+    const pwInput = document.getElementById('password') as HTMLInputElement;
+
+    // Already authenticated client-side → offer to skip the form
+    if (getToken()) document.getElementById('already-in')?.classList.remove('hidden');
+
+    togglePw?.addEventListener('click', () => {
+      const isPassword = pwInput.type === 'password';
+      pwInput.type = isPassword ? 'text' : 'password';
+      document.querySelector('.eye-open')!.style.display = isPassword ? 'none' : 'block';
+      document.querySelector('.eye-closed')!.style.display = isPassword ? 'block' : 'none';
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.classList.add('hidden');
+      const email = (document.getElementById('email') as HTMLInputElement).value.trim();
+      const password = pwInput.value;
+
+      if (!email || !password) {
+        errorEl.textContent = 'Please enter your email and password.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      loginBtn.textContent = 'Signing in...';
+      loginBtn.disabled = true;
+
+      try {
+        const data = await apiPost<{ success: boolean; token?: string; user?: any; error?: string }>(
+          '/api/auth/login',
+          { email, password },
+          { auth: false },
+        );
+        if (!data?.token) {
+          errorEl.textContent = data?.error || 'Login failed';
+          errorEl.classList.remove('hidden');
+          loginBtn.textContent = 'Sign In';
+          loginBtn.disabled = false;
+          return;
+        }
+        setToken(data.token);
+        const redirect = new URLSearchParams(window.location.search).get('redirect') || '/admin#/';
+        window.location.href = redirect;
+      } catch (err: any) {
+        errorEl.textContent = err?.message || 'Network error. Please try again.';
+        errorEl.classList.remove('hidden');
+        loginBtn.textContent = 'Sign In';
+        loginBtn.disabled = false;
+      }
+    });
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .fade-in { animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+</style>

@@ -1,0 +1,66 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. /archive/<year>[/month]
+// rewrites (200) here via _redirects; the shell parses the path at RUNTIME
+// and fetches matching posts live from /api/archive?year=&month=.
+---
+<AppLayout title="Archive — Birr Tech Blog" description="Browse the Birr Tech Blog archive by year and month.">
+  <a href="/archive" class="text-sm font-medium mb-6 inline-flex items-center gap-1 text-primary hover:underline tap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to archive
+  </a>
+
+  <div class="mb-6">
+    <h1 id="archive-title" class="text-2xl sm:text-3xl font-black tracking-tight">Archive</h1>
+    <p id="archive-subtitle" class="mt-1 text-sm text-muted"></p>
+  </div>
+
+  <div id="archive-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, skeletonCards } from '@lib/api-fleet';
+  import { postCard } from '@lib/ui';
+
+  // /archive/2026 or /archive/2026/05
+  const m = window.location.pathname.match(/^\/archive\/(\d{4})(?:\/(\d{2}))?\/?$/);
+  const year = m ? m[1] : '';
+  const month = m && m[2] ? m[2] : '';
+
+  (async function load() {
+    const grid = document.getElementById('archive-grid') as HTMLDivElement;
+    const titleEl = document.getElementById('archive-title') as HTMLElement;
+    const subEl = document.getElementById('archive-subtitle') as HTMLElement;
+
+    titleEl.textContent = year ? (month ? `${monthName(month)} ${year}` : year) : 'Archive';
+    subEl.textContent = year ? 'Articles published in this period.' : '';
+
+    if (!year) {
+      grid.className = '';
+      grid.innerHTML = emptyState('Pick a year or month from the archive index.');
+      return;
+    }
+    grid.innerHTML = skeletonCards(6);
+    try {
+      const qs = new URLSearchParams({ year });
+      if (month) qs.set('month', String(parseInt(month, 10)));
+      const res = await apiGet('/api/archive?' + qs.toString());
+      const posts: any[] = res?.data ?? [];
+      if (!posts.length) {
+        grid.className = '';
+        grid.innerHTML = emptyState('No articles were published in this period.');
+        return;
+      }
+      grid.innerHTML = posts.map((p) => postCard(p)).join('');
+    } catch (err) {
+      grid.className = '';
+      grid.innerHTML = errorState(err);
+    }
+  })();
+
+  function monthName(mm: string): string {
+    try {
+      return new Date(Date.UTC(2000, parseInt(mm, 10) - 1, 1)).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+    } catch { return mm; }
+  }
+</script>

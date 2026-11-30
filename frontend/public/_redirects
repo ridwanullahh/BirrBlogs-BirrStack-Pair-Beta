@@ -1,0 +1,24 @@
+# BismiLLAH — CF Pages _redirects (static asset serving layer — ZERO workers/functions).
+# Detail pages are client-rendered shells: any /<section>/<slug> URL rewrites (200)
+# to the view shell; the shell reads window.location (or ?slug=) and fetches the
+# item live from the BirrStack pair backend. Existing static assets ALWAYS take
+# precedence over these rules, so index pages (/blog/, /series/, /docs/ …) serve
+# directly from dist.
+#
+# ── CMS pages (top-level slugs EXCLUDING reserved paths: /blog /series /archive
+#    /docs /faq /contact /membership /support /auth /account /admin /notifications
+#    /unsubscribe /offline /p /tag /category /authors — those are app routes) ──
+/about                    /p/view/?slug=about    200
+/privacy                  /p/view/?slug=privacy  200
+/terms                    /p/view/?slug=terms    200
+# Any other top-level page slug can be served via /p/<slug>:
+/p/*                      /p/view/?slug=:splat   200
+# ── Detail shells ──
+/blog/*                   /blog/view/            200
+/series/*                 /series/view/          200
+/archive/*                /archive/view/         200
+/docs/*                   /docs/view/?slug=:splat 200
+/category/*               /category/view/?slug=:splat 200
+/tag/*                    /tag/view/?slug=:splat 200
+/authors/*                /authors/view/?slug=:splat 200
+/support/*                /support/view/?slug=:splat 200

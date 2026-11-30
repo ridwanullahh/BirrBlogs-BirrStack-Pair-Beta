@@ -1,0 +1,104 @@
+---
+import ThemeToggle from './ThemeToggle.tsx';
+import { cn } from '@lib/utils';
+
+interface NavLink {
+  label: string;
+  href: string;
+}
+
+const navLinks: NavLink[] = [
+  { label: 'Home', href: '/' },
+  { label: 'Articles', href: '/blog' },
+  { label: 'Series', href: '/series' },
+  { label: 'Archive', href: '/archive' },
+  { label: 'About', href: '/about' },
+];
+
+const pathname = Astro.url.pathname;
+const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href);
+---
+<header class="sticky top-0 z-50 pt-safe tech-header">
+  <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+    <a href="/" class="brand-badge tap" aria-label="Birr Tech Blog home">
+      <span class="mark" aria-hidden="true">B</span>
+      <span>BIRR TECH <span class="text-primary-strong">BLOG</span></span>
+      <span class="env hidden md:inline">v1.0</span>
+    </a>
+
+    <nav class="hidden lg:flex tech-nav items-center gap-0.5" aria-label="Primary">
+      {navLinks.map((link) => (
+        <a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined}>{link.label}</a>
+      ))}
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <form action="/blog" method="GET" role="search" class="hidden xl:flex items-center relative">
+        <input
+          type="search"
+          name="q"
+          placeholder="grep articles"
+          aria-label="Search articles"
+          class="h-9 w-40 rounded-lg border border-border bg-surface pl-3 pr-8 text-sm font-mono text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        <button type="submit" class="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground tap" aria-label="Submit search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>
+        </button>
+      </form>
+      <ThemeToggle client:load />
+      <!-- Auth area is hydrated client-side from the fleet pair backend
+           (/api/auth/me with the birrblogs_token Bearer JWT). -->
+      <div id="header-auth-area" class="flex items-center gap-2">
+        <a href="/auth/login" class="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-muted transition-colors">Log in</a>
+        <a href="/auth/signup" class="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary-strong transition-colors tap">Sign up</a>
+      </div>
+    </div>
+  </div>
+  <nav class="lg:hidden tech-nav flex overflow-x-auto items-center gap-1 px-4 pb-2" aria-label="Primary mobile">
+    {navLinks.map((link) => (
+      <a href={link.href} class="whitespace-nowrap" aria-current={isActive(link.href) ? 'page' : undefined}>{link.label}</a>
+    ))}
+  </nav>
+</header>
+
+<script>
+  import { apiGet, getMe, esc } from '@lib/api-fleet';
+
+  // Hydrate the header auth area: signed-out → login/signup links (already
+  // static); signed-in → notification bell + account chip. BismiLLAH.
+  (async function hydrateAuthArea() {
+    const area = document.getElementById('header-auth-area');
+    if (!area) return;
+    const me = await getMe();
+    if (!me) return; // keep the default signed-out links
+
+    let unread = 0;
+    try {
+      const res = await apiGet<{ notifications?: any[]; unreadCount?: number }>('/api/notifications?limit=1');
+      unread = Number(res?.unreadCount ?? 0);
+    } catch { /* notifications are optional chrome */ }
+
+    const label = me.displayName || me.username || (me.email ? String(me.email).split('@')[0] : 'Account');
+    const initial = String(label).charAt(0).toUpperCase();
+
+    const chip = document.createElement('a');
+    chip.href = '/account';
+    chip.className = 'flex items-center gap-2 rounded-lg border border-border bg-surface pl-1 pr-3 py-1 hover:bg-surface-muted transition-colors tap';
+    chip.setAttribute('aria-label', `Account: ${label}`);
+    chip.innerHTML = `
+      <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold" style="background: rgb(5,179,77,0.12); color: var(--color-primary);">${esc(initial)}</span>
+      <span class="hidden sm:inline text-sm font-medium text-foreground max-w-[100px] truncate">${esc(label)}</span>`;
+
+    const bell = document.createElement('a');
+    bell.href = '/notifications';
+    bell.className = 'relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-muted transition-colors tap';
+    bell.setAttribute('aria-label', `Notifications${unread > 0 ? ` (${unread} unread)` : ''}`);
+    bell.innerHTML = `
+      <span class="text-lg font-bold leading-none">!</span>
+      ${unread > 0 ? `<span class="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center">${unread > 9 ? '9+' : unread}</span>` : ''}`;
+
+    area.innerHTML = '';
+    area.appendChild(bell);
+    area.appendChild(chip);
+  })();
+</script>

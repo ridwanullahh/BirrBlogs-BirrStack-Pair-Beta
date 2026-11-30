@@ -1,0 +1,37 @@
+---
+import { cn } from '@lib/utils';
+
+interface Props {
+  name?: string;
+  src?: string;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  class?: string;
+  alt?: string;
+}
+
+const { name = '', src, size = 'md', class: className, alt } = Astro.props;
+
+const sizes = {
+  sm: 'h-8 w-8 text-xs',
+  md: 'h-10 w-10 text-sm',
+  lg: 'h-14 w-14 text-lg',
+  xl: 'h-20 w-20 text-2xl',
+};
+
+const initials = name
+  .split(' ')
+  .map((w) => w[0])
+  .slice(0, 2)
+  .join('')
+  .toUpperCase();
+---
+<div
+  class={cn('relative inline-flex shrink-0 items-center justify-center rounded-full overflow-hidden bg-primary-soft text-primary font-bold', sizes[size], className)}
+  aria-label={alt ?? name}
+>
+  {src ? (
+    <img src={src} alt={alt ?? name} class="h-full w-full object-cover" loading="lazy" />
+  ) : (
+    <span aria-hidden="true">{initials || '?'}</span>
+  )}
+</div>

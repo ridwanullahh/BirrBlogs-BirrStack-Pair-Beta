@@ -1,0 +1,74 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. Notifications hydrate live
+// from /api/notifications (Bearer birrblogs_token); anonymous visitors are
+// redirected to the login page preserving the return path.
+---
+<AppLayout title="Notifications — Birr Tech Blog" maxWidth="default">
+  <div class="mb-6 flex items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-black tracking-tight">Notifications</h1>
+      <p id="notif-count" class="text-sm text-muted mt-0.5"></p>
+    </div>
+    <button
+      type="button"
+      id="mark-all-read"
+      class="hidden inline-flex h-9 items-center rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-muted transition-colors tap"
+    >
+      Mark all read
+    </button>
+  </div>
+
+  <div id="notif-list" class="space-y-3" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, apiPost, getMe, timeAgo, esc, emptyState, loginRedirect } from '@lib/api-fleet';
+
+  (async function load() {
+    const listEl = document.getElementById('notif-list') as HTMLDivElement;
+    const countEl = document.getElementById('notif-count') as HTMLElement;
+    const markBtn = document.getElementById('mark-all-read') as HTMLButtonElement;
+
+    const me = await getMe();
+    if (!me) { loginRedirect(); return; }
+
+    listEl.innerHTML = `<div class="py-10 text-center text-sm text-muted">Loading notifications…</div>`;
+    try {
+      const res = await apiGet('/api/notifications?limit=50');
+      const items: any[] = res?.notifications ?? [];
+      countEl.textContent = `${items.length} ${items.length === 1 ? 'notification' : 'notifications'}`;
+
+      if (!items.length) {
+        listEl.innerHTML = emptyState('No notifications yet — activity on your posts and replies will show up here.');
+        return;
+      }
+
+      listEl.innerHTML = items.map((n: any) => `
+        <div class="rounded-xl border border-border bg-surface p-4 ${n.read ? '' : 'border-l-4'}" style="${n.read ? '' : 'border-left-color: var(--color-primary);'}">
+          <div class="flex items-start gap-3">
+            <span class="mt-1 h-2 w-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-primary'}" aria-hidden="true"></span>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm">${esc(n.message ?? `${n.actorName ?? 'Someone'} ${n.type ?? ''}`)}</p>
+              <p class="mt-1 text-xs text-muted">${timeAgo(n.createdAt ?? n._created_at)}</p>
+            </div>
+          </div>
+        </div>`).join('');
+
+      if (items.some((n: any) => !n.read)) {
+        markBtn.classList.remove('hidden');
+        markBtn.onclick = async () => {
+          try {
+            await apiPost('/api/notifications', {});
+            listEl.querySelectorAll<HTMLElement>('[style]').forEach((el) => { el.style.borderLeftColor = 'transparent'; });
+            countEl.textContent = `${items.length} ${items.length === 1 ? 'notification' : 'notifications'}`;
+            markBtn.classList.add('hidden');
+          } catch { /* best effort */ }
+        };
+      }
+    } catch (err: any) {
+      if (err?.status === 401) { loginRedirect(); return; }
+      listEl.innerHTML = `<div class="rounded-2xl border border-border bg-surface p-8 text-center text-sm" role="alert"><p style="color:#b91c1c;font-weight:600">${esc(err?.message || 'Failed to load notifications.')}</p></div>`;
+    }
+  })();
+</script>

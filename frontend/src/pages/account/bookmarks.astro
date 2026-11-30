@@ -1,0 +1,80 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The fleet pair backend
+// exposes the bookmark TOGGLE (POST /api/bookmarks/toggle) but no member
+// bookmark-list endpoint, so blog/view keeps an honest client-side mirror in
+// localStorage ('birrblogs_bookmarks'); this page resolves those posts live
+// from /api/posts/:slug for titles/excerpts.
+---
+<AppLayout title="Saved Articles — Birr Tech Blog" maxWidth="default">
+  <a href="/account" class="text-sm font-medium mb-6 inline-flex items-center gap-1 text-primary hover:underline tap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to account
+  </a>
+  <h1 class="text-2xl font-black tracking-tight mb-6">Saved articles</h1>
+
+  <div id="bookmarks-body" class="space-y-3" aria-live="polite">
+    <div class="py-10 text-center text-sm text-muted">Loading your saved articles…</div>
+  </div>
+</AppLayout>
+
+<script>
+  import { apiGet, getMe, esc, fmtDate, emptyState, loginRedirect, timeAgo } from '@lib/api-fleet';
+
+  interface MirrorEntry { slug: string; title?: string; when?: string; }
+
+  (async function load() {
+    const body = document.getElementById('bookmarks-body') as HTMLDivElement;
+    const me = await getMe();
+    if (!me) { loginRedirect(); return; }
+
+    let mirror: MirrorEntry[] = [];
+    try { mirror = JSON.parse(localStorage.getItem('birrblogs_bookmarks') ?? '[]'); } catch { mirror = []; }
+
+    if (!mirror.length) {
+      body.innerHTML = emptyState('You haven\'t saved any articles yet — tap "Save" on any article to keep it here.');
+      return;
+    }
+
+    // Resolve each bookmarked slug live from the pair API.
+    const results = await Promise.all(mirror.map(async (entry) => {
+      try {
+        const res = await apiGet('/api/posts/' + encodeURIComponent(entry.slug));
+        const post = res?.post;
+        if (!post || post.status !== 'published') return null;
+        return post;
+      } catch { return null; }
+    }));
+    const posts = results.filter((p) => !!p);
+
+    if (!posts.length) {
+      body.innerHTML = emptyState('Your saved articles could not be loaded right now — please try again shortly.');
+      return;
+    }
+
+    body.innerHTML = posts.map((post: any) => `
+      <div class="rounded-xl border border-border bg-surface p-4 flex items-center justify-between gap-3" data-slug="${esc(post.slug)}">
+        <div class="min-w-0 flex-1">
+          <a href="/blog/${encodeURIComponent(post.slug)}" class="font-medium text-sm hover:text-primary transition-colors">${esc(post.title)}</a>
+          <p class="text-xs text-muted mt-0.5">${fmtDate(post.publishedAt ?? post.createdAt)} · ${post.readingMinutes ?? 1} min read</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/blog/${encodeURIComponent(post.slug)}" class="text-xs text-muted">Read →</a>
+          <button data-unsave="${esc(post.slug)}" class="text-xs font-medium" style="color: #DC2626;">Remove</button>
+        </div>
+      </div>`).join('');
+
+    body.querySelectorAll<HTMLButtonElement>('[data-unsave]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const slug = btn.dataset.unsave ?? '';
+        try { await apiGet('/api/posts/' + encodeURIComponent(slug)); } catch { /* post may be gone */ }
+        mirror = mirror.filter((m) => m.slug !== slug);
+        localStorage.setItem('birrblogs_bookmarks', JSON.stringify(mirror));
+        btn.closest('[data-slug]')?.remove();
+        if (!mirror.length) body.innerHTML = emptyState('No saved articles left. Browse /blog to find your next read.');
+      });
+    });
+
+    void timeAgo;
+  })();
+</script>

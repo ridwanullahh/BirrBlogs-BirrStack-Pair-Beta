@@ -1,0 +1,17 @@
+---
+import { cn } from '@lib/utils';
+
+interface Props {
+  class?: string;
+  width?: string;
+  height?: string;
+  rounded?: string;
+}
+
+const { class: className, width, height, rounded = 'rounded-lg' } = Astro.props;
+---
+<div
+  class={cn('skeleton', rounded, className)}
+  style={`width:${width ?? '100%'};height:${height ?? '1rem'};`}
+  aria-hidden="true"
+></div>

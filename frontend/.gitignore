@@ -1,0 +1,54 @@
+# dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+
+# build output
+dist/
+.astro/
+.next/
+out/
+build/
+
+# env files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+dev.log
+server.log
+npm-debug.log*
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# sandbox infrastructure (not part of the application)
+/.zscripts/
+/skills/
+/upload/
+/examples/
+/download/
+/mini-services/
+/Caddyfile
+/mini-services-dist/
+
+# misc
+.DS_Store
+*.pem
+.vercel
+.claude
+.z-ai-config
+local-*
+prompt
+test
+
+# Lockfiles (project rule: zero lockfiles in repo)
+package-lock.json
+bun.lock
+bun.lockb
+yarn.lock
+pnpm-lock.yaml

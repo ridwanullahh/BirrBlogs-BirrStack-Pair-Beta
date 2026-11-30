@@ -1,0 +1,75 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  ogImage?: string;
+}
+
+const {
+  title = 'Birr Tech Blog — Read. Reflect. Grow.',
+  description = 'Birr Tech Blog is a modern publishing platform for the Ummah — thoughtful writing on faith, technology, and living with purpose.',
+  ogImage,
+} = Astro.props;
+
+const appName = 'Birr Tech Blog';
+const canonical = new URL(Astro.url.pathname, Astro.site ?? 'https://birrblogs.pages.dev');
+---
+<!doctype html>
+<html lang="en" class="">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="generator" content={Astro.generator} />
+
+    <!-- Fleet contract: runtime API config (injected at build from CF Pages settings) -->
+    <script is:inline src="/app-config.js"></script>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonical} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#05B34D" />
+    <!-- Identity typefaces: Space Grotesk (display) + JetBrains Mono (metadata) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" />
+    <link rel="alternate" type="application/rss+xml" title={`${appName} — Latest articles`} href="/rss.xml" />
+    {ogImage ? <meta property="og:image" content={ogImage} /> : <meta property="og:image" content={new URL('/og-default.png', Astro.site ?? 'https://birrblogs.pages.dev')} />}
+    <script is:inline>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+      }
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={appName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <!-- Theme: set before paint to avoid flash -->
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('hb-theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = stored ?? (prefersDark ? 'dark' : 'light');
+          if (theme === 'dark') document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a href="#main" class="sr-only sr-only-focusable">Skip to content</a>
+    <slot />
+  </body>
+</html>

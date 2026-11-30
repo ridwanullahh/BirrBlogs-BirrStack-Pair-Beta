@@ -1,0 +1,17 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import Button from '@components/ui/Button.astro';
+---
+<AppLayout title="Server error — Birr Tech Blog" maxWidth="narrow" showBottomNav={false}>
+  <div class="flex flex-col items-center justify-center text-center py-16">
+    <p class="text-6xl font-black text-gradient mb-4">500</p>
+    <h1 class="text-2xl font-black tracking-tight">Something went wrong</h1>
+    <p class="mt-2 text-muted max-w-sm text-pretty">
+      An unexpected error occurred on our end. Please try again in a moment.
+    </p>
+    <div class="mt-6 flex gap-3">
+      <Button href="/" variant="primary">Go home</Button>
+      <Button href="/blog" variant="outline">Browse blog</Button>
+    </div>
+  </div>
+</AppLayout>

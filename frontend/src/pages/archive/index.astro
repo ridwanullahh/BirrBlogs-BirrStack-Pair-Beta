@@ -1,0 +1,64 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The archive index fetches
+// published posts live from /api/posts and groups them by year/month in the
+// browser; the year/month detail lives at /archive/view (see _redirects).
+---
+<AppLayout title="Archive — Birr Tech Blog" description="Browse the Birr Tech Blog archive by year and month.">
+  <div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Archive</h1>
+    <p class="mt-2 text-muted">Everything we have published, organized by date.</p>
+  </div>
+
+  <div id="archive-groups" class="space-y-6" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState } from '@lib/api-fleet';
+
+  interface YearGroup { year: number; total: number; months: { month: number; label: string; count: number }[]; }
+
+  (async function load() {
+    const el = document.getElementById('archive-groups') as HTMLDivElement;
+    el.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading archive…</div>`;
+    try {
+      // Fetch the published pool and group client-side (honest live hydration).
+      const res = await apiGet('/api/posts?limit=500&sort=newest');
+      const posts: any[] = res?.data ?? [];
+      const yearMap = new Map<number, YearGroup>();
+      for (const post of posts) {
+        const date = new Date(post.publishedAt ?? post.createdAt ?? post._created_at ?? '');
+        if (Number.isNaN(date.getTime())) continue;
+        const y = date.getUTCFullYear();
+        const m = date.getUTCMonth();
+        if (!yearMap.has(y)) yearMap.set(y, { year: y, total: 0, months: [] });
+        const group = yearMap.get(y)!;
+        group.total += 1;
+        const existing = group.months.find((entry) => entry.month === m);
+        if (existing) existing.count += 1;
+        else group.months.push({ month: m, label: date.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }), count: 1 });
+      }
+      const groups = Array.from(yearMap.values())
+        .sort((a, b) => b.year - a.year)
+        .map((g) => ({ ...g, months: g.months.sort((a, b) => b.month - a.month) }));
+
+      if (!groups.length) { el.innerHTML = emptyState('Nothing archived yet — published articles will appear here by date.'); return; }
+      el.innerHTML = groups.map((group) => `
+        <section class="rounded-2xl border border-border bg-surface p-6">
+          <div class="flex items-baseline justify-between gap-3 mb-4">
+            <a href="/archive/${group.year}" class="text-xl font-black tracking-tight hover:text-primary transition-colors tap">${group.year}</a>
+            <span class="text-sm text-muted">${group.total} ${group.total === 1 ? 'article' : 'articles'}</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${group.months.map(({ month, label, count }) => `
+            <a
+              href="/archive/${group.year}/${String(month + 1).padStart(2, '0')}"
+              class="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-muted transition-colors tap"
+            >${label}<span class="text-xs">${count}</span></a>`).join('')}
+          </div>
+        </section>`).join('');
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>

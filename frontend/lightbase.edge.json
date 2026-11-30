@@ -1,0 +1,16 @@
+{
+  "appId": "birrtech-blog",
+  "name": "Birr Tech Blog",
+  "framework": "astro",
+  "entry": "dist/server/entry.mjs",
+  "staticOut": "dist-pages",
+  "clientDir": "dist/client",
+  "assetPrefixes": [
+    "/_astro/",
+    "/fonts/",
+    "/images/",
+    "/favicon",
+    "/icons/"
+  ],
+  "timeoutMs": 60000
+}

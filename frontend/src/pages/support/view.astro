@@ -1,0 +1,51 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. Support slugs (e.g.
+// /support/contact-membership) rewrite here via _redirects (?slug=:splat) and
+// resolve against the docs collection live: GET /api/docs/:slug.
+---
+<AppLayout title="Support — Birr Tech Blog" maxWidth="narrow">
+  <a href="/docs" class="text-sm font-medium mb-6 inline-flex items-center gap-1 text-primary hover:underline tap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to documentation
+  </a>
+  <article id="support-detail" aria-live="polite"></article>
+</AppLayout>
+
+<style>
+  .prose-content { color: var(--color-foreground); line-height: 1.8; }
+  .prose-content > * + * { margin-top: 1.1em; }
+  .prose-content h1 { font-size: 1.7rem; font-weight: 800; margin-top: 1.6em; }
+  .prose-content h2 { font-size: 1.4rem; font-weight: 800; margin-top: 1.6em; }
+  .prose-content h3 { font-size: 1.15rem; font-weight: 700; margin-top: 1.4em; }
+  .prose-content p { color: var(--color-muted); }
+  .prose-content a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+  .prose-content ul, .prose-content ol { padding-left: 1.4em; color: var(--color-muted); }
+  .prose-content ul { list-style: disc; }
+  .prose-content ol { list-style: decimal; }
+</style>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, renderMd } from '@lib/api-fleet';
+
+  const slug = new URLSearchParams(window.location.search).get('slug')
+    || (window.location.pathname.match(/^\/support\/([^/]+)\/?$/)?.[1] ? decodeURIComponent(window.location.pathname.match(/^\/support\/([^/]+)\/?$/)![1]) : '');
+
+  (async function load() {
+    const el = document.getElementById('support-detail') as HTMLElement;
+    if (!slug) { el.innerHTML = emptyState('No support topic selected — see the documentation index.'); return; }
+    el.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading…</div>`;
+    try {
+      const res = await apiGet('/api/docs/' + encodeURIComponent(slug));
+      const doc = res?.doc ?? res?.data;
+      if (!doc) { el.innerHTML = emptyState('Support topic not found — try the documentation index.'); return; }
+      document.title = `${doc.title ?? slug} — Support — Birr Tech Blog`;
+      const html = await renderMd(doc.content ?? '');
+      el.innerHTML = `
+        <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-balance mb-6">${esc(doc.title ?? slug)}</h1>
+        <div class="prose-content">${html}</div>`;
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>

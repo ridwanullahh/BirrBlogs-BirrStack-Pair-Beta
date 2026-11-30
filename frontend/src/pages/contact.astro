@@ -1,0 +1,112 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The contact form posts
+// client-side to /api/contact on the BirrStack pair backend (honeypot kept);
+// the fallback email address hydrates from /api/settings.
+---
+<AppLayout title="Contact — Birr Tech Blog" description="Get in touch with the Birr Tech Blog team." maxWidth="narrow">
+  <div class="mb-6">
+    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Contact us</h1>
+    <p class="mt-1 text-sm text-muted">Have a question, suggestion, or just want to say salaam? Send us a message.</p>
+  </div>
+
+  <div class="rounded-2xl border border-border bg-surface p-6 mb-6">
+    <form id="contact-form" class="space-y-4" novalidate>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="name" class="block text-sm font-medium text-foreground mb-1.5">Name <span class="text-danger">*</span></label>
+          <input id="name" name="name" type="text" required maxlength="120" class="w-full h-11 px-4 rounded-xl border border-border bg-surface text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Your name" />
+        </div>
+        <div>
+          <label for="email" class="block text-sm font-medium text-foreground mb-1.5">Email <span class="text-danger">*</span></label>
+          <input id="email" name="email" type="email" required maxlength="254" class="w-full h-11 px-4 rounded-xl border border-border bg-surface text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring" placeholder="you@example.com" />
+        </div>
+      </div>
+      <div>
+        <label for="subject" class="block text-sm font-medium text-foreground mb-1.5">Subject</label>
+        <input id="subject" name="subject" type="text" maxlength="200" class="w-full h-11 px-4 rounded-xl border border-border bg-surface text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring" placeholder="What is this about?" />
+      </div>
+      <div>
+        <label for="body" class="block text-sm font-medium text-foreground mb-1.5">Message <span class="text-danger">*</span></label>
+        <textarea id="body" name="body" required rows="6" maxlength="5000" class="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring resize-y" placeholder="Your message..."></textarea>
+      </div>
+
+      <!-- Honeypot field for bot protection -->
+      <div class="hidden" aria-hidden="true">
+        <label for="website">Website (leave empty)</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div id="form-error" class="hidden rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger" role="alert"></div>
+      <div id="form-success" class="hidden rounded-xl border border-primary/30 bg-primary-soft px-4 py-3 text-sm text-primary" role="status"></div>
+
+      <button type="submit" id="submit-btn" class="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary-strong transition-colors tap disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+        Send message
+      </button>
+    </form>
+  </div>
+
+  <p class="text-center text-sm text-muted">
+    Prefer email? Reach us at <a id="contact-email-link" href="mailto:hello@birrtech.test" class="text-primary hover:underline font-medium">hello@birrtech.test</a>
+  </p>
+</AppLayout>
+
+<script>
+  import { apiGet, apiPost, esc } from '@lib/api-fleet';
+
+  // Hydrate the public contact email from /api/settings (if provided).
+  apiGet('/api/settings').then((res: any) => {
+    const email = res?.settings?.contact_email ?? res?.settings?.contactEmail;
+    if (!email) return;
+    const link = document.getElementById('contact-email-link') as HTMLAnchorElement;
+    if (link) {
+      link.textContent = String(email);
+      link.href = 'mailto:' + String(email);
+    }
+  }).catch(() => { /* static fallback stays */ });
+
+  const form = document.getElementById('contact-form') as HTMLFormElement;
+  const errorEl = document.getElementById('form-error') as HTMLElement | null;
+  const successEl = document.getElementById('form-success') as HTMLElement | null;
+  const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement;
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorEl?.classList.add('hidden');
+    successEl?.classList.add('hidden');
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin"></span> Sending...';
+
+    const data = new FormData(form);
+    const payload: Record<string, string> = {};
+    for (const [k, v] of data.entries()) payload[k] = String(v);
+
+    // Honeypot check — silently drop bot submissions.
+    if (payload.website) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Send message';
+      return;
+    }
+    if (!payload.name?.trim() || !payload.email?.trim() || !payload.body?.trim()) {
+      if (errorEl) errorEl.textContent = 'Please fill in your name, email, and message.';
+      errorEl?.classList.remove('hidden');
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Send message';
+      return;
+    }
+
+    try {
+      await apiPost('/api/contact', payload, { auth: false });
+      if (successEl) successEl.textContent = 'Thank you! Your message has been sent. We will get back to you soon, in sha Allah.';
+      successEl?.classList.remove('hidden');
+      form.reset();
+    } catch (err: any) {
+      if (errorEl) errorEl.textContent = err?.message || 'Network error. Please try again.';
+      errorEl?.classList.remove('hidden');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Send message';
+      void esc;
+    }
+  });
+</script>

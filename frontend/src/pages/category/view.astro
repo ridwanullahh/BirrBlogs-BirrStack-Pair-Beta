@@ -1,0 +1,66 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. /category/<slug> rewrites
+// here via _redirects (?slug=:splat); the shell fetches the category and its
+// posts live from /api/posts?category=<slug> on the BirrStack pair backend.
+---
+<AppLayout title="Category — Birr Tech Blog" description="Browse articles in this category on Birr Tech Blog.">
+  <a href="/blog" class="text-sm font-medium mb-6 inline-flex items-center gap-1 text-primary hover:underline tap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to articles
+  </a>
+
+  <div id="category-header" class="mb-6" aria-live="polite"></div>
+  <div id="category-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, skeletonCards } from '@lib/api-fleet';
+  import { postCard } from '@lib/ui';
+
+  const slug = new URLSearchParams(window.location.search).get('slug')
+    || (window.location.pathname.match(/^\/category\/([^/]+)\/?$/)?.[1] ? decodeURIComponent(window.location.pathname.match(/^\/category\/([^/]+)\/?$/)![1]) : '');
+
+  (async function load() {
+    const headerEl = document.getElementById('category-header') as HTMLDivElement;
+    const grid = document.getElementById('category-grid') as HTMLDivElement;
+    if (!slug) {
+      grid.className = '';
+      headerEl.innerHTML = emptyState('No category selected — browse categories from the blog page.');
+      return;
+    }
+    grid.innerHTML = skeletonCards(6);
+
+    let category: any = null;
+    try {
+      const res = await apiGet('/api/categories');
+      category = (res?.data ?? []).find((c: any) => c.slug === slug) ?? null;
+    } catch { /* header chrome optional */ }
+
+    if (category) {
+      document.title = `${category.name} — Birr Tech Blog`;
+      headerEl.innerHTML = `
+        <div class="flex items-center gap-3">
+          <span class="h-3 w-3 rounded-full" style="background:${esc(category.color ?? 'var(--color-primary)')};"></span>
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight">${esc(category.name)}</h1>
+        </div>
+        ${category.description ? `<p class="mt-2 text-sm text-muted max-w-2xl">${esc(category.description)}</p>` : ''}`;
+    } else {
+      headerEl.innerHTML = `<h1 class="text-2xl sm:text-3xl font-black tracking-tight capitalize">${esc(slug.replace(/-/g, ' '))}</h1>`;
+    }
+
+    try {
+      const res = await apiGet('/api/posts?category=' + encodeURIComponent(slug) + '&limit=50&sort=newest');
+      const posts: any[] = res?.data ?? [];
+      if (!posts.length) {
+        grid.className = '';
+        grid.innerHTML = emptyState('No articles in this category yet.');
+        return;
+      }
+      grid.innerHTML = posts.map((p) => postCard(p, category ?? undefined)).join('');
+    } catch (err) {
+      grid.className = '';
+      grid.innerHTML = errorState(err);
+    }
+  })();
+</script>

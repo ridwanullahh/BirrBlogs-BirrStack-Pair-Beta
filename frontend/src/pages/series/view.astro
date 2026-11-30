@@ -1,0 +1,61 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The series slug is read from
+// window.location.pathname at RUNTIME and the collection (with its ordered
+// posts) is fetched live from /api/series/:slug on the BirrStack pair backend.
+---
+<AppLayout title="Series — Birr Tech Blog" description="Read this series on Birr Tech Blog." maxWidth="narrow">
+  <a href="/series" class="text-sm font-medium mb-6 inline-flex items-center gap-1 text-primary hover:underline tap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to series
+  </a>
+  <article id="series-detail" aria-live="polite"></article>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, renderMd, fmtDate } from '@lib/api-fleet';
+
+  const slug = (window.location.pathname.match(/^\/series\/([^/]+)\/?$/) || [])[1]
+    ? decodeURIComponent((window.location.pathname.match(/^\/series\/([^/]+)\/?$/) || [])[1])
+    : '';
+
+  (async function load() {
+    const el = document.getElementById('series-detail') as HTMLDivElement;
+    if (!slug) { el.innerHTML = emptyState('Series not found.'); return; }
+    el.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading series…</div>`;
+    try {
+      const res = await apiGet('/api/series/' + encodeURIComponent(slug));
+      const s = res?.series ?? res?.data;
+      if (!s) { el.innerHTML = emptyState('Series not found.'); return; }
+      document.title = `${s.title} — Series — Birr Tech Blog`;
+      const posts: any[] = res?.posts ?? res?.data?.posts ?? s.posts ?? [];
+      const descHtml = s.description ? await renderMd(s.description) : '';
+      el.innerHTML = `
+        <div class="mb-6 pb-6 border-b border-border">
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-balance mb-3">${esc(s.title)}</h1>
+          ${descHtml ? `<div class="prose-content text-muted">${descHtml}</div>` : ''}
+        </div>
+        ${posts.length ? `
+        <ol class="space-y-4">
+          ${posts.map((p: any, i: number) => `
+          <li>
+            <a href="/blog/${encodeURIComponent(p.slug ?? '')}" class="flex gap-4 rounded-2xl border border-border bg-surface p-4 hover:bg-surface-muted transition-colors tap">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black" style="background: rgb(5,179,77,0.12); color: var(--color-primary);">${i + 1}</span>
+              <div class="min-w-0 flex-1">
+                <h2 class="font-bold leading-snug clamp-2">${esc(p.title)}</h2>
+                ${p.excerpt ? `<p class="mt-1 text-sm text-muted clamp-2">${esc(p.excerpt)}</p>` : ''}
+                <p class="mt-1.5 text-xs text-muted">${fmtDate(p.publishedAt ?? p.createdAt)} ${p.readingMinutes ? `· ${p.readingMinutes} min` : ''}</p>
+              </div>
+            </a>
+          </li>`).join('')}
+        </ol>` : emptyState('This series has no posts yet.')}`;
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>
+
+<style>
+  .prose-content { line-height: 1.8; }
+  .prose-content p { margin: 0.75rem 0; color: var(--color-muted); }
+</style>

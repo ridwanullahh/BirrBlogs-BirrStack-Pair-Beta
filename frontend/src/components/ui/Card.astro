@@ -1,0 +1,34 @@
+---
+import { cn } from '@lib/utils';
+
+interface Props {
+  class?: string;
+  as?: 'div' | 'article' | 'section' | 'aside' | 'li';
+  interactive?: boolean;
+  padded?: boolean;
+  'data-testid'?: string;
+  /** DOM id (forwarded via {...rest}). */
+  id?: string;
+  /** Rendered through the default slot. */
+  children?: unknown;
+}
+
+const {
+  class: className,
+  as: Tag = 'div',
+  interactive = false,
+  padded = true,
+  ...rest
+} = Astro.props;
+---
+<Tag
+  class={cn(
+    'rounded-2xl border border-border bg-surface text-foreground',
+    padded && 'p-4 sm:p-5',
+    interactive && 'transition-all duration-200 tap hover:border-primary/40 hover:shadow-card cursor-pointer',
+    className,
+  )}
+  {...rest}
+>
+  <slot />
+</Tag>

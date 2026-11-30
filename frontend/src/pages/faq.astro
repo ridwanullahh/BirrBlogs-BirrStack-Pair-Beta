@@ -1,0 +1,68 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. FAQs hydrate live from
+// /api/faq on the BirrStack pair backend, grouped by category with native
+// <details> disclosure for an accessible, JS-free expansion experience.
+---
+<AppLayout title="FAQ — Birr Tech Blog" description="Frequently asked questions about Birr Tech Blog.">
+  <div class="mb-6">
+    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Frequently asked questions</h1>
+    <p class="mt-1 text-sm text-muted">Everything you need to know about Birr Tech Blog.</p>
+  </div>
+
+  <div id="faq-groups" class="space-y-8" aria-live="polite"></div>
+</AppLayout>
+
+<style>
+  summary::-webkit-details-marker { display: none; }
+  summary::marker { display: none; }
+</style>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, renderMd } from '@lib/api-fleet';
+
+  (async function load() {
+    const el = document.getElementById('faq-groups') as HTMLDivElement;
+    el.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading FAQs…</div>`;
+    try {
+      const res = await apiGet('/api/faq');
+      const items: any[] = res?.data ?? [];
+      if (!items.length) { el.innerHTML = emptyState('No FAQs yet — frequently asked questions will appear here.'); return; }
+
+      const byCategory = new Map<string, any[]>();
+      for (const f of items) {
+        const cat = String(f.category ?? 'General').replace(/-/g, ' ');
+        const arr = byCategory.get(cat) ?? [];
+        arr.push(f);
+        byCategory.set(cat, arr);
+      }
+      // Sort within groups by order.
+      for (const arr of byCategory.values()) arr.sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
+
+      el.innerHTML = Array.from(byCategory.entries()).map(([category, group]) => `
+        <section>
+          <h2 class="text-lg font-bold mb-3">
+            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-primary-soft text-primary">${esc(category)}</span>
+          </h2>
+          <div class="space-y-2">
+            ${group.map((item) => `
+            <details class="group rounded-xl border border-border bg-surface overflow-hidden">
+              <summary class="flex items-center justify-between gap-3 cursor-pointer p-4 font-medium text-foreground hover:bg-surface-muted transition-colors select-none tap list-none">
+                <span class="text-sm sm:text-base">${esc(item.question)}</span>
+                <span class="shrink-0 h-5 w-5 rounded-full border border-border flex items-center justify-center text-xs transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+              </summary>
+              <div class="px-4 pb-4 text-sm text-muted prose-content" data-answer="${esc(item.answer ?? '')}"></div>
+            </details>`).join('')}
+          </div>
+        </section>`).join('');
+
+      // Render each answer's markdown after the DOM is built.
+      for (const holder of Array.from(el.querySelectorAll<HTMLElement>('[data-answer]'))) {
+        holder.innerHTML = await renderMd(holder.dataset.answer ?? '');
+        holder.removeAttribute('data-answer');
+      }
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>

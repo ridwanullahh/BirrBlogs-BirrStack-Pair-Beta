@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BismiLLAH — static main-route sitemap index. The BirrBlogs frontend is a
+     CF Pages zero-worker static shell: post URLs are served live from the
+     BirrStack pair backend and are intentionally NOT baked at build time
+     (builds never fetch). -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://birrblogs.pages.dev/sitemap-0.xml</loc>
+  </sitemap>
+</sitemapindex>
