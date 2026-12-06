@@ -4,31 +4,65 @@
 # portal; the TECH blog lives under /tech/** and the TADHKIROH blog under
 # /tadhkiroh/**. Detail pages are client-rendered shells: any /<section>/<slug>
 # URL rewrites (200) to the view shell; the shell reads window.location (or
-# ?slug=) and fetches the item live from the BirrStack fleet API. Existing
-# static assets ALWAYS take precedence over these rules.
+# ?slug=) and fetches the item live from the BirrStack fleet API.
+#
+# NOTE (1448 AH fix): on CF Pages a 200-rewrite rule takes precedence over static
+# assets at matching paths, so bare-splat rules shadowed the LISTING index pages
+# (/tech/blog/ rendered the detail shell and the articles listing was
+# unreachable). Every section now uses single-segment :slug placeholders plus
+# explicit self-serve rules for the listing index, so listing pages ALWAYS serve
+# their real index.html while true detail slugs rewrite to the view shell.
 #
 # ── TECH detail shells (client-rendered; zero workers) ──
 /tech/about                    /tech/p/view/?slug=about    200
 /tech/privacy                  /tech/p/view/?slug=privacy  200
 /tech/terms                    /tech/p/view/?slug=terms    200
 # Any other tech CMS page slug is served via /tech/p/<slug>:
-/tech/p/*                      /tech/p/view/?slug=:splat   200
-# Tech content shells:
-/tech/blog/*                   /tech/blog/view/            200
-/tech/series/*                 /tech/series/view/          200
-/tech/archive/*                /tech/archive/view/         200
-/tech/docs/*                   /tech/docs/view/?slug=:splat 200
-/tech/category/*               /tech/category/view/?slug=:splat 200
-/tech/tag/*                    /tech/tag/view/?slug=:splat 200
-/tech/authors/*                /tech/authors/view/?slug=:splat 200
-/tech/support/*                /tech/support/view/?slug=:splat 200
+/tech/p/                       /tech/p/view/               200
+/tech/p/index.html             /tech/p/view/               200
+/tech/p/:slug                  /tech/p/view/?slug=:slug    200
+# Tech content shells (listing index self-serve + single-segment slugs):
+/tech/blog/                    /tech/blog/index.html       200
+/tech/blog/index.html          /tech/blog/index.html       200
+/tech/blog/:slug               /tech/blog/view/            200
+/tech/series/                  /tech/series/index.html     200
+/tech/series/index.html        /tech/series/index.html     200
+/tech/series/:slug             /tech/series/view/          200
+/tech/archive/                 /tech/archive/index.html    200
+/tech/archive/index.html       /tech/archive/index.html    200
+/tech/archive/:slug            /tech/archive/view/         200
+/tech/docs/                    /tech/docs/index.html       200
+/tech/docs/index.html          /tech/docs/index.html       200
+/tech/docs/:slug               /tech/docs/view/?slug=:slug 200
+/tech/category/                /tech/category/index.html   200
+/tech/category/index.html      /tech/category/index.html   200
+/tech/category/:slug           /tech/category/view/?slug=:slug 200
+/tech/tag/                     /tech/tag/index.html        200
+/tech/tag/index.html           /tech/tag/index.html        200
+/tech/tag/:slug                /tech/tag/view/?slug=:slug  200
+/tech/authors/                 /tech/authors/index.html    200
+/tech/authors/index.html       /tech/authors/index.html    200
+/tech/authors/:slug            /tech/authors/view/?slug=:slug 200
+/tech/support/                 /tech/support/index.html    200
+/tech/support/index.html       /tech/support/index.html    200
+/tech/support/:slug            /tech/support/view/?slug=:slug 200
 #
 # ── TADHKIROH detail shells (client-rendered; realtime fleet /api/tadhkiroh/*) ──
-/tadhkiroh/blog/*              /tadhkiroh/blog/view/       200
-/tadhkiroh/archive/*           /tadhkiroh/archive/view/    200
-/tadhkiroh/category/*          /tadhkiroh/category/view/?slug=:splat 200
-/tadhkiroh/tag/*               /tadhkiroh/tag/view/?slug=:splat 200
-/tadhkiroh/authors/*           /tadhkiroh/authors/view/?slug=:splat 200
+/tadhkiroh/blog/               /tadhkiroh/blog/index.html  200
+/tadhkiroh/blog/index.html     /tadhkiroh/blog/index.html  200
+/tadhkiroh/blog/:slug          /tadhkiroh/blog/view/       200
+/tadhkiroh/archive/            /tadhkiroh/archive/index.html 200
+/tadhkiroh/archive/index.html  /tadhkiroh/archive/index.html 200
+/tadhkiroh/archive/:slug       /tadhkiroh/archive/view/    200
+/tadhkiroh/category/           /tadhkiroh/category/index.html 200
+/tadhkiroh/category/index.html /tadhkiroh/category/index.html 200
+/tadhkiroh/category/:slug      /tadhkiroh/category/view/?slug=:slug 200
+/tadhkiroh/tag/                /tadhkiroh/tag/index.html   200
+/tadhkiroh/tag/index.html      /tadhkiroh/tag/index.html   200
+/tadhkiroh/tag/:slug           /tadhkiroh/tag/view/?slug=:slug 200
+/tadhkiroh/authors/            /tadhkiroh/authors/index.html 200
+/tadhkiroh/authors/index.html  /tadhkiroh/authors/index.html 200
+/tadhkiroh/authors/:slug       /tadhkiroh/authors/view/?slug=:slug 200
 #
 # ── Legacy root URLs → /tech (pre-portal links, incl. fleet email links to
 #    /auth/verify, /auth/reset, /unsubscribe — 301, kept working) ──
