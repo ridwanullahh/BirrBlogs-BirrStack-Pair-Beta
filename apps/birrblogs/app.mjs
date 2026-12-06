@@ -105,7 +105,16 @@ const COLS = {
   history: 'reading_history', notifications: 'notifications', series: 'series',
   emailQueue: 'email_queue',
 };
-const ENSURE = [...new Set(Object.values(COLS))];
+
+// Tadhkiroh (second blog platform, two-blog architecture) — ADDITIVE read-only
+// surface on the SAME birrblogs-beta plane. These tadhkiroh_* collections hold
+// the second blog's own content; they are ensured at boot like the tech ones and
+// seeded by scripts (never baked). The tech routes below are untouched.
+const TADHK_COLS = {
+  tPosts: 'tadhkiroh_posts', tCategories: 'tadhkiroh_categories', tTags: 'tadhkiroh_tags',
+  tAuthors: 'tadhkiroh_authors', tSeries: 'tadhkiroh_series', tSettings: 'tadhkiroh_settings',
+};
+const ENSURE = [...new Set([...Object.values(COLS), ...Object.values(TADHK_COLS)])];
 
 function ensureLb() { if (!lb) throw new AppError(503, 'data plane not configured (missing lightbase env)', 'DATA_PLANE_DISABLED'); }
 function planeError(e) {
@@ -937,7 +946,7 @@ export const birrblogsApp = defineApp({
   mount: '/',
   appKeyset: jwtKeys() ?? undefined,
   version: VERSION,
-  description: 'BirrBlogs (Birr Tech Blog) — full blog API (member auth, posts/CMS, comments, social, newsletter, media, crons, email pipeline)',
+  description: 'BirrBlogs (Birr Tech Blog) — full blog API (member auth, posts/CMS, comments, social, newsletter, media, crons, email pipeline) + additive Tadhkiroh public read surface (/api/tadhkiroh/*) for the two-blog architecture',
   env: [
     `${PREFIX}_LIGHTBASE_BASE_URL`, `${PREFIX}_LIGHTBASE_PROJECT_ID`, `${PREFIX}_LIGHTBASE_API_KEY`,
     'FLEET_LIGHTBASE_BASE_URL', `${PREFIX}_JWT_SECRET`, 'BIRR_JWT_SECRET', 'BIRR_BOOTSTRAP_ADMIN_KEY', 'CRON_JOB_TOKEN',
@@ -1454,6 +1463,173 @@ export const birrblogsApp = defineApp({
           data = all.filter((p) => (p.publishedAt ?? '').startsWith(String(year)));
         }
         return ok(ctx, { year: Number.isFinite(year) ? year : null, month: Number.isFinite(month) ? month : null, data, groups });
+      }),
+    },
+
+    // ───────────────── TADHKIROH PUBLIC READ SURFACE (additive, two-blog) ─────────────────
+    // Mirror of the tech public content routes against the tadhkiroh_* collections
+    // on the SAME birrblogs-beta plane. Public reads (no auth gates), same public
+    // rate group, same ok() envelopes. No existing route is modified.
+    {
+      method: 'GET', path: '/api/tadhkiroh/posts', auth: 'public', rate: 'public', cache: 15,
+      openapi: { summary: 'Tadhkiroh published posts (?page&limit&featured&category&author&tag&search; author + category names attached)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const q = ctx.query;
+        const limit = Math.min(parseInt(q.get('limit') || '10') || 10, 100);
+        const page = Math.max(parseInt(q.get('page') || '1') || 1, 1);
+        const offset = (page - 1) * limit;
+        const filters = [{ field: 'status', op: 'eq', value: 'published' }];
+        let inMemoryTag = null;
+        const categoryParam = q.get('category');
+        if (categoryParam) {
+          const cat = (await repo.findOne(TADHK_COLS.tCategories, { slug: categoryParam }).catch(() => null))
+            ?? (await repo.findById(TADHK_COLS.tCategories, categoryParam).catch(() => null));
+          if (!cat) throw new AppError(404, 'Category not found', 'NOT_FOUND');
+          filters.push({ field: 'categoryId', op: 'eq', value: cat.id ?? cat._id });
+        }
+        const authorParam = q.get('author');
+        if (authorParam) {
+          const author = (await repo.findOne(TADHK_COLS.tAuthors, { slug: authorParam }).catch(() => null))
+            ?? (await repo.findById(TADHK_COLS.tAuthors, authorParam).catch(() => null));
+          if (!author) throw new AppError(404, 'Author not found', 'NOT_FOUND');
+          filters.push({ field: 'authorId', op: 'eq', value: author.id ?? author._id });
+        }
+        if (q.get('featured') === 'true' || q.get('featured') === '1') filters.push({ field: 'featured', op: 'eq', value: true });
+        const search = q.get('search');
+        if (search) filters.push(orOf({ field: 'title', op: 'search', value: search }, { field: 'excerpt', op: 'search', value: search }));
+        const tagParam = q.get('tag');
+        if (tagParam) inMemoryTag = tagParam.toLowerCase();
+        const { items, total } = await repo.list(TADHK_COLS.tPosts, {
+          filter: filters.length === 1 ? filters[0] : andOf(...filters),
+          sort: 'publishedAt:desc', limit: inMemoryTag ? Math.min(limit * 6, 300) : limit,
+          offset: inMemoryTag ? 0 : offset, withCount: true,
+        });
+        let data = items;
+        if (inMemoryTag) {
+          data = items.filter((p) => (Array.isArray(p.tags) ? p.tags : []).some((t) => String(t).toLowerCase() === inMemoryTag));
+          const start = offset;
+          data = data.slice(start, start + limit);
+        }
+        // Denormalized directory names (faithful to the platform's author/category
+        // display contract): author name + category name ride every row.
+        const [authors, categories] = await Promise.all([
+          repo.list(TADHK_COLS.tAuthors, { sort: 'name:asc', limit: 200 }).catch(() => ({ items: [] })),
+          repo.list(TADHK_COLS.tCategories, { sort: 'sortOrder:asc', limit: 200 }).catch(() => ({ items: [] })),
+        ]);
+        const authorMap = new Map(authors.items.map((a) => [a.id ?? a._id, a]));
+        const categoryMap = new Map(categories.items.map((c) => [c.id ?? c._id, c]));
+        data = data.map((p) => {
+          const a = p.authorId ? authorMap.get(p.authorId) : null;
+          const c = p.categoryId ? categoryMap.get(p.categoryId) : null;
+          return {
+            ...p,
+            authorName: a?.name ?? null,
+            authorSlug: a?.slug ?? null,
+            categoryName: c?.name ?? null,
+            categorySlug: c?.slug ?? null,
+            categoryColor: c?.color ?? null,
+          };
+        });
+        return ok(ctx, { data, total, page, limit, hasMore: offset + data.length < total });
+      }),
+    },
+    {
+      method: 'GET', path: '/api/tadhkiroh/posts/:slug', auth: 'public', rate: 'public', cache: 15,
+      openapi: { summary: 'Tadhkiroh post detail by slug (views increment, related posts)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const slug = String(ctx.params.slug ?? '');
+        const post = await repo.findOne(TADHK_COLS.tPosts, { slug });
+        if (!post) throw new AppError(404, 'Post not found', 'NOT_FOUND');
+        const viewer = await resolveUser(ctx).catch(() => null);
+        const isStaff = viewer ? canEdit(viewer.user) : false;
+        if (post.status !== 'published' && !isStaff) throw new AppError(404, 'Post not found', 'NOT_FOUND');
+        // views + page_views beacon (same best-effort analytics as the tech route)
+        if (post.status === 'published') {
+          repo.updateById(TADHK_COLS.tPosts, post.id ?? post._id, { views: (post.views ?? 0) + 1 }).catch(() => {});
+          const ref = String(ctx.headers.referer ?? ctx.headers.referrer ?? '');
+          let referrerHost = 'direct';
+          try { referrerHost = ref ? new URL(ref).host : 'direct'; } catch { /* keep direct */ }
+          repo.create('pageViews', {
+            postId: post.id ?? post._id, path: `/tadhkiroh/blog/${post.slug}`, referrerHost,
+            userId: viewer ? (viewer.user.id ?? viewer.user._id) : undefined, createdAt: nowIso(),
+          }).catch(() => {});
+        }
+        const related = (await repo.list(TADHK_COLS.tPosts, {
+          filter: andOf({ field: 'status', op: 'eq', value: 'published' }, { field: 'categoryId', op: 'eq', value: post.categoryId ?? '' }),
+          sort: 'publishedAt:desc', limit: 4,
+        })).items.filter((p) => (p.id ?? p._id) !== (post.id ?? post._id)).slice(0, 3)
+          .map((p) => ({ id: p.id ?? p._id, title: p.title, slug: p.slug, coverImage: p.coverImage, publishedAt: p.publishedAt, readingMinutes: p.readingMinutes }));
+        const author = post.authorId ? await repo.findById(TADHK_COLS.tAuthors, post.authorId).catch(() => null) : null;
+        const category = post.categoryId ? await repo.findById(TADHK_COLS.tCategories, post.categoryId).catch(() => null) : null;
+        return ok(ctx, {
+          post: { ...cleanPostPublic(post), locked: false },
+          author: author ? { id: author.id ?? author._id, name: author.name, slug: author.slug, avatarUrl: author.avatarUrl, bio: author.bio, role: author.role } : null,
+          category: category ? { id: category.id ?? category._id, name: category.name, slug: category.slug, color: category.color } : null,
+          related,
+        });
+      }),
+    },
+    {
+      method: 'GET', path: '/api/tadhkiroh/categories', auth: 'public', rate: 'public', cache: 30,
+      openapi: { summary: 'Tadhkiroh categories (sortOrder asc)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const { items } = await repo.list(TADHK_COLS.tCategories, { sort: 'sortOrder:asc', limit: 100 });
+        return ok(ctx, { data: items });
+      }),
+    },
+    {
+      method: 'GET', path: '/api/tadhkiroh/tags', auth: 'public', rate: 'public', cache: 30,
+      openapi: { summary: 'Tadhkiroh tags (postCount desc)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const { items } = await repo.list(TADHK_COLS.tTags, { sort: 'postCount:desc', limit: 50 });
+        return ok(ctx, { data: items });
+      }),
+    },
+    {
+      method: 'GET', path: '/api/tadhkiroh/authors', auth: 'public', rate: 'public', cache: 30,
+      openapi: { summary: 'Tadhkiroh authors (name asc)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const { items } = await repo.list(TADHK_COLS.tAuthors, { sort: 'name:asc', limit: 50 });
+        return ok(ctx, { data: items });
+      }),
+    },
+    {
+      method: 'GET', path: '/api/tadhkiroh/series', auth: 'public', rate: 'public', cache: 30,
+      openapi: { summary: 'Tadhkiroh published series (each with linked post slugs + ordered published posts)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const { items } = await repo.list(TADHK_COLS.tSeries, { filter: buildWhereFilter({ status: 'published' }), sort: 'createdAt:desc', limit: 50 });
+        const data = [];
+        for (const s of items) {
+          const ids = Array.isArray(s.postIds) ? s.postIds : [];
+          const posts = [];
+          for (const id of ids) {
+            const p = await repo.findById(TADHK_COLS.tPosts, id).catch(() => null);
+            if (p && p.status === 'published') posts.push({ id: p.id ?? p._id, title: p.title, slug: p.slug, excerpt: p.excerpt, coverImage: p.coverImage, readingMinutes: p.readingMinutes, publishedAt: p.publishedAt });
+          }
+          data.push({ ...s, postSlugs: posts.map((p) => p.slug), posts });
+        }
+        return ok(ctx, { data });
+      }),
+    },
+    {
+      method: 'GET', path: '/api/tadhkiroh/settings', auth: 'public', rate: 'public', cache: 30,
+      openapi: { summary: 'Public Tadhkiroh settings subset (key → value map; private/system keys withheld)', tag: 'tadhkiroh' },
+      handler: h(async (ctx) => {
+        await maintenanceGuard(ctx);
+        const rows = (await repo.list(TADHK_COLS.tSettings, { sort: 'key:asc', limit: 500 })).items;
+        const map = {};
+        for (const row of rows) {
+          if (!row?.key) continue;
+          if (/^_|maintenance|banned|secret|password|smtp|token|apikey|api_key|internal/i.test(row.key)) continue; // public subset only
+          map[row.key] = row.value;
+        }
+        return ok(ctx, { settings: map });
       }),
     },
 
