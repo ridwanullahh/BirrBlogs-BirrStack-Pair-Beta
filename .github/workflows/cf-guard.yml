@@ -1,0 +1,18 @@
+# BismiLLAH — strict CI guard: the api backend must NEVER deploy to Cloudflare (zero workers doctrine). Hijri 1448 AH.
+# Frontend lives in frontend/ — guard runs from there (walks up to repo root to scan the whole repo).
+name: cf-guard
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  cf-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run no-CF-backend guard
+        run: cd frontend && node scripts/ensure-no-cf-backend.mjs
