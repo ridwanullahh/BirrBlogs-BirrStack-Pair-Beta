@@ -1,0 +1,86 @@
+/* BismiLLAH — Tadhkiroh identity (scoped to .tadhkiroh-root so the tech blog
+   and the portal are untouched). Ported from the original Tadhkiroh app's
+   src/styles/identity.css: a contemplative reading journal — deep emerald
+   masthead on warm cream, serif-led typography (Fraunces), thin editorial
+   rules; green is primary, gold a quiet accent. Deep green #0B3D2E anchors
+   the hero/footer per the two-blog fleet identity. */
+
+.tadhkiroh-root {
+  /* Identity tokens (override the app defaults INSIDE this subtree only) */
+  --color-primary: #0B6B3C;
+  --color-primary-strong: #08522E;
+  --color-primary-soft: #E4F3E9;
+  --color-primary-foreground: #FFFFFF;
+  --color-accent: #C9A227;
+  --color-accent-strong: #A8851B;
+  --color-accent-soft: #F3EAD0;
+  --color-deep: #0B3D2E;
+  --color-background: #F7F4EA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F1ECDD;
+  --color-foreground: #2B2822;
+  --color-muted: #7A7360;
+  --color-border: #E4DECB;
+  --color-ring: #0B6B3C;
+  --tk-bg: #F7F4EA;
+
+  background: var(--tk-bg);
+  color: var(--color-foreground);
+  font-family: 'Georgia', 'Iowan Old Style', 'Times New Roman', serif;
+  letter-spacing: .002em;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.tadhkiroh-root.dark-mode,
+html.dark .tadhkiroh-root {
+  --color-background: #12160F;
+  --color-surface: #1A2016;
+  --color-surface-muted: #222B1E;
+  --color-foreground: #EDE9DA;
+  --color-muted: #A8A18B;
+  --color-border: #2E3626;
+  --color-primary-soft: #14351F;
+  --color-accent-soft: #3A2F0E;
+  --color-ring: #2E9E5B;
+  --tk-bg: #12160F;
+}
+.tadhkiroh-root h1, .tadhkiroh-root h2, .tadhkiroh-root h3, .tadhkiroh-root h4, .tadhkiroh-root .font-display {
+  font-family: 'Fraunces', Georgia, serif;
+  letter-spacing: -.01em;
+}
+.tadhkiroh-root code, .tadhkiroh-root kbd, .tadhkiroh-root pre, .tadhkiroh-root .font-mono {
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+}
+
+/* ── masthead header: centered wordmark between hairlines ── */
+.tk-header { background: var(--tk-bg); border-bottom: 1px solid var(--color-border); }
+.tk-header .rule-top { height: 3px; background: linear-gradient(90deg, var(--color-primary) 0 60%, var(--color-accent) 60% 78%, var(--color-primary) 78% 100%); }
+.tk-mast { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px 0 10px; }
+.tk-mast .wordmark { font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 700; letter-spacing: .04em; color: var(--color-primary-strong); }
+.tk-mast .wordmark em { font-style: normal; color: var(--color-accent); }
+.tk-mast .tagline { font-size: 11px; letter-spacing: 2.2px; text-transform: uppercase; color: #7A7360; }
+.tk-nav { display: flex; justify-content: center; align-items: center; gap: 4px; padding: 6px 0 10px; border-top: 1px solid var(--color-border); flex-wrap: wrap; }
+.tk-nav a { font-size: 13px; font-weight: 600; color: #4A4636; padding: 6px 14px; border-radius: 999px; }
+.tk-nav a:hover { color: var(--color-primary-strong); background: var(--color-primary-soft); }
+.tk-nav a[aria-current="page"] { color: #fff; background: var(--color-primary); }
+html.dark .tk-nav a { color: #C9D6C4; }
+html.dark .tk-nav a:hover { color: #E9D48A; background: var(--color-primary-soft); }
+html.dark .tk-mast .tagline { color: #A8A18B; }
+
+/* ── article & cards: rules instead of shadows ── */
+.tk-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 6px; }
+.tk-card:hover { border-color: var(--color-primary); }
+.tk-kicker { font-size: 10.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--color-accent-strong); font-weight: 700; }
+.tk-kicker::after { content: ""; display: inline-block; width: 26px; height: 1px; background: var(--color-accent); margin-left: 10px; vertical-align: middle; }
+.tk-hero { background: var(--color-deep); color: #F4F8F0; border-radius: 8px; position: relative; overflow: hidden; }
+.tk-hero::after { content: ""; position: absolute; inset: auto -40px -60px auto; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(201,162,39,.28), transparent 65%); }
+.tk-hero h1 { color: #FDFBF3; }
+.tk-hero p { color: #D7E6D3; }
+.tk-prose { font-size: 17px; line-height: 1.85; }
+.tk-prose h2, .tk-prose h3 { color: var(--color-primary-strong); }
+
+/* ── footer ── */
+.tk-footer { background: var(--color-deep); color: #C9D6C4; margin-top: auto; }
+.tk-footer .rule { height: 3px; background: linear-gradient(90deg, var(--color-primary), var(--color-accent), var(--color-primary)); }
+.tk-footer a:hover { color: #E9D48A; }

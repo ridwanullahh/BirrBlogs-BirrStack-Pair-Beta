@@ -1,0 +1,54 @@
+---
+// BismiLLAH — Tadhkiroh masthead (ported from the original Tadhkiroh app's
+// Header.astro identity): centered Fraunces wordmark between hairlines, quiet
+// gold accent, contemplative nav. Read-only public surface — no auth chrome.
+interface NavLink { label: string; href: string; }
+
+const navLinks: NavLink[] = [
+  { label: 'Home', href: '/tadhkiroh' },
+  { label: 'Blog', href: '/tadhkiroh/blog' },
+  { label: 'Archive', href: '/tadhkiroh/archive' },
+  { label: 'About', href: '/tadhkiroh/about' },
+  { label: 'Contact', href: '/tadhkiroh/contact' },
+];
+
+const pathname = Astro.url.pathname;
+const isActive = (href: string) => {
+  if (href === '/tadhkiroh') return pathname === '/tadhkiroh' || pathname === '/tadhkiroh/';
+  return pathname.startsWith(href);
+};
+---
+<header class="tk-header sticky top-0 z-50 pt-safe">
+  <div class="rule-top" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-5xl px-4 sm:px-6">
+    <!-- corner tool: back to the BirrBlogs portal -->
+    <div class="absolute right-4 top-4 sm:right-6 flex items-center gap-2">
+      <a href="/" class="text-[11px] font-semibold tracking-wide uppercase rounded-full border px-3 py-1 transition-colors" style="border-color: var(--color-border); color: var(--color-muted);" aria-label="BirrBlogs portal">BirrBlogs</a>
+    </div>
+
+    <!-- centered masthead -->
+    <a href="/tadhkiroh" class="tk-mast tap w-fit mx-auto" aria-label="Tadhkiroh home">
+      <span class="wordmark">Tadhkiroh<em>.</em></span>
+      <span class="tagline">Reminders that soften the heart</span>
+    </a>
+
+    <nav class="tk-nav" aria-label="Primary">
+      {navLinks.map((link) => (
+        <a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined}>{link.label}</a>
+      ))}
+      <form action="/tadhkiroh/blog" method="GET" role="search" class="inline-flex items-center relative ml-2">
+        <input
+          type="search"
+          name="q"
+          placeholder="Search"
+          aria-label="Search articles"
+          class="h-8 w-32 rounded-full border bg-white dark:bg-[var(--color-surface)] pl-3 pr-8 text-[13px] placeholder:text-muted/60 focus:outline-none focus:ring-2"
+          style="border-color: var(--color-border); color: var(--color-foreground);"
+        />
+        <button type="submit" class="absolute right-2 text-muted hover:text-foreground tap" aria-label="Submit search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>
+        </button>
+      </form>
+    </nav>
+  </div>
+</header>

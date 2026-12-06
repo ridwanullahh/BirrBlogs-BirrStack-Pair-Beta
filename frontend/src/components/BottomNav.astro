@@ -8,10 +8,10 @@ interface NavItem {
 }
 
 const items: NavItem[] = [
-  { label: 'Home', href: '/', match: (p) => p === '/' },
-  { label: 'Explore', href: '/blog', match: (p) => p.startsWith('/blog') || p.startsWith('/category') || p.startsWith('/tag') },
-  { label: 'Saved', href: '/account/bookmarks', match: (p) => p.startsWith('/account') },
-  { label: 'Admin', href: '/admin', match: (p) => p.startsWith('/admin') },
+  { label: 'Home', href: '/tech', match: (p) => p === '/tech' || p === '/tech/' },
+  { label: 'Explore', href: '/tech/blog', match: (p) => p.startsWith('/tech/blog') || p.startsWith('/tech/category') || p.startsWith('/tech/tag') },
+  { label: 'Saved', href: '/tech/account/bookmarks', match: (p) => p.startsWith('/tech/account') },
+  { label: 'Admin', href: '/tech/admin', match: (p) => p.startsWith('/tech/admin') },
 ];
 
 const pathname = Astro.url.pathname;

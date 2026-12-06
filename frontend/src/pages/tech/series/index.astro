@@ -1,0 +1,42 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. Series hydrate live from
+// /api/series on the BirrStack pair backend.
+---
+<AppLayout title="Series — Birr Tech Blog" description="Multi-part reading journeys from Birr Tech Blog authors — read each collection in order.">
+  <div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Series</h1>
+    <p class="mt-2 text-muted max-w-2xl">Curated multi-part collections. Start at part one and read each series in order.</p>
+  </div>
+
+  <div id="series-grid" class="grid gap-4 sm:grid-cols-2" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, skeletonCards } from '@lib/api-fleet';
+
+  (async function load() {
+    const el = document.getElementById('series-grid') as HTMLDivElement;
+    el.innerHTML = skeletonCards(4);
+    try {
+      const res = await apiGet('/api/series');
+      const list: any[] = res?.data ?? [];
+      if (!list.length) {
+        el.innerHTML = emptyState('No series published yet — curated collections will appear here.');
+        return;
+      }
+      el.innerHTML = list.map((s) => `
+        <a href="/tech/series/${encodeURIComponent(s.slug)}" class="block group">
+          <div class="rounded-2xl border border-border bg-surface p-6 h-full hover:bg-surface-muted transition-colors interactive">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium bg-primary-soft text-primary">${Number(s.postIds?.length ?? s.postCount ?? 0)} ${Number(s.postIds?.length ?? s.postCount ?? 1) === 1 ? 'part' : 'parts'}</span>
+            </div>
+            <h2 class="text-lg font-black tracking-tight group-hover:text-primary transition-colors">${esc(s.title)}</h2>
+            ${s.description ? `<p class="mt-2 text-sm text-muted text-pretty clamp-3">${esc(s.description)}</p>` : ''}
+          </div>
+        </a>`).join('');
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>

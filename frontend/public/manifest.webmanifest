@@ -1,7 +1,7 @@
 {
-  "name": "Birr Tech Blog",
-  "short_name": "Birr Tech Blog",
-  "description": "Thoughtful, halal-first writing: articles, authors and community.",
+  "name": "BirrBlogs",
+  "short_name": "BirrBlogs",
+  "description": "Two blogs, one home: Tech (faith-first technology) and Tadhkiroh (reminders that soften the heart).",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -13,8 +13,8 @@
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ],
   "shortcuts": [
-    { "name": "Read", "url": "/blog" },
-    { "name": "Saved", "url": "/account/bookmarks" },
-    { "name": "Account", "url": "/account" }
+    { "name": "Tech blog", "url": "/tech/blog" },
+    { "name": "Tadhkiroh", "url": "/tadhkiroh/blog" },
+    { "name": "Saved", "url": "/tech/account/bookmarks" }
   ]
 }

@@ -1,0 +1,71 @@
+---
+import TadhkirohLayout from '@layouts/TadhkirohLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. /tadhkiroh/authors/<slug>
+// rewrites here via _redirects (?slug=:splat); the shell fetches the author
+// from /api/tadhkiroh/authors and their posts from /api/tadhkiroh/posts
+// (?author=<slug>) live on the fleet API.
+---
+<TadhkirohLayout title="Author — Tadhkiroh" description="Read Tadhkiroh reflections by this author.">
+  <a href="/tadhkiroh/blog" class="text-sm font-semibold mb-6 inline-flex items-center gap-1 hover:underline tap" style="color:var(--color-primary-strong);">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to the journal
+  </a>
+
+  <div id="tk-author-header" class="mb-8" aria-live="polite"></div>
+
+  <h2 class="tk-kicker mb-4">Reflections</h2>
+  <div id="tk-author-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite"></div>
+</TadhkirohLayout>
+
+<script>
+  import { tkAuthors, tkPosts, tkPostCard, tkSlugFromPath, emptyState, errorState, skeletonCards, esc } from '@lib/tadhkiroh';
+
+  const slug = tkSlugFromPath(/^\/tadhkiroh\/authors\/([^/]+)\/?$/);
+
+  (async function load() {
+    const headerEl = document.getElementById('tk-author-header') as HTMLDivElement;
+    const grid = document.getElementById('tk-author-grid') as HTMLDivElement;
+    if (!slug) {
+      grid.className = '';
+      grid.innerHTML = emptyState('No author selected.');
+      return;
+    }
+    grid.innerHTML = skeletonCards(6);
+    try {
+      const authors = await tkAuthors();
+      const author = authors.find((a) => a.slug === slug) ?? null;
+      if (!author) {
+        grid.className = '';
+        headerEl.innerHTML = emptyState('Author not found.');
+        return;
+      }
+      document.title = `${author.name} — Tadhkiroh`;
+      headerEl.innerHTML = `
+        <div class="tk-card p-6">
+          <div class="flex items-start gap-4">
+            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold" style="background: var(--color-primary-soft); color: var(--color-primary-strong);">${esc(String(author.name ?? 'A').charAt(0))}</span>
+            <div class="min-w-0 flex-1">
+              <h1 class="text-2xl font-bold tracking-tight" style="font-family:'Fraunces',Georgia,serif;">${esc(author.name)}</h1>
+              ${author.role ? `<p class="mt-0.5 text-sm font-semibold" style="color:var(--color-primary-strong);">${esc(author.role)}</p>` : ''}
+              ${author.bio ? `<p class="mt-2 text-sm text-[var(--color-muted)] max-w-2xl">${esc(author.bio)}</p>` : ''}
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background:var(--color-surface-muted);color:var(--color-muted);">${Number(author.postCount ?? 0)} reflections</span>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      const res = await tkPosts({ author: slug, limit: 50 });
+      const posts = res.data;
+      if (!posts.length) {
+        grid.className = '';
+        grid.innerHTML = emptyState('No published reflections by this author yet.');
+        return;
+      }
+      grid.innerHTML = posts.map((p) => tkPostCard(p)).join('');
+    } catch (err) {
+      grid.className = '';
+      grid.innerHTML = errorState(err);
+    }
+  })();
+</script>

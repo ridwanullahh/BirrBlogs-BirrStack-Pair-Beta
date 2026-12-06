@@ -1,0 +1,205 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The hero is static copy; ALL
+// dynamic sections (featured, trending, categories, latest, authors) hydrate
+// client-side from the BirrStack pair backend via /app-config.js API_BASE.
+---
+<AppLayout title="Birr Tech Blog — Read. Reflect. Grow." description="Birr Tech Blog is a modern publishing platform for the Ummah — thoughtful writing on faith, technology, and living with purpose.">
+  <!-- Hero: slate feature band -->
+  <section class="tech-band mb-8 px-6 py-12 sm:px-12 sm:py-16">
+    <span class="mono-chip">$ cat /latest</span>
+    <h1 class="mt-4 text-3xl sm:text-5xl font-bold tracking-tight max-w-2xl">
+      Ship software. <span class="text-[#7BE3A6]">Stay true.</span>
+    </h1>
+    <p class="mt-4 text-base sm:text-lg text-[#A9BDB1] max-w-xl text-pretty">
+      Thoughtful, halal-first technology writing — tutorials, reviews, and news for builders who value barakah in their craft.
+    </p>
+    <div class="mt-7 flex flex-wrap gap-3">
+      <a href="/tech/blog" class="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary-strong transition-colors tap">Read articles</a>
+      <a href="/tech/series" class="inline-flex h-11 items-center justify-center rounded-xl border border-[#2E463A] px-6 text-sm font-semibold text-[#D7E6D3] hover:bg-[#17251F] transition-colors tap">Browse series</a>
+    </div>
+  </section>
+
+  <!-- Featured (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-black tracking-tight">Featured</h2>
+      <a href="/tech/blog" class="text-sm font-medium text-primary hover:underline">View all</a>
+    </div>
+    <div id="home-featured"></div>
+  </section>
+
+  <!-- Trending (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-black tracking-tight flex items-center gap-2">
+        <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-accent-strong text-xs font-bold">T</span>
+        Trending now
+      </h2>
+    </div>
+    <div id="home-trending" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+
+  <!-- Categories (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <h2 class="text-xl font-black tracking-tight mb-4">Browse by category</h2>
+    <div id="home-categories" class="flex gap-2 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap"></div>
+  </section>
+
+  <!-- Latest posts (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-black tracking-tight">Latest posts</h2>
+      <a href="/tech/blog" class="text-sm font-medium text-primary hover:underline">View all</a>
+    </div>
+    <div id="home-latest" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+
+  <!-- Authors (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <h2 class="text-xl font-black tracking-tight mb-4">Meet the writers</h2>
+    <div id="home-authors" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+
+  <!-- Newsletter -->
+  <section class="mb-4">
+    <div class="relative overflow-hidden rounded-2xl border border-primary/20 bg-surface p-6">
+      <div class="absolute inset-0 opacity-[0.04]" style="background: linear-gradient(135deg, var(--color-primary), var(--color-accent));"></div>
+      <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-black tracking-tight">Stay in the loop</h2>
+          <p class="mt-1 text-sm text-muted">Get notified when new articles are published. No spam, ever.</p>
+        </div>
+        <form id="home-newsletter" class="flex gap-2 w-full sm:w-auto" novalidate>
+          <input
+            type="email"
+            name="email"
+            placeholder="you@example.com"
+            required
+            class="flex-1 sm:w-64 h-11 px-4 rounded-xl border border-border bg-surface text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          <button type="submit" class="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary-strong transition-colors tap">Subscribe</button>
+        </form>
+      </div>
+      <p id="home-newsletter-msg" class="relative mt-2 text-xs text-muted" role="status"></p>
+    </div>
+  </section>
+</AppLayout>
+
+<script>
+  import { apiGet, apiPost, esc, emptyState, errorState, skeletonCards } from '@lib/api-fleet';
+  import { postCard, badgeMuted } from '@lib/ui';
+
+  (async function loadHome() {
+    const featuredEl = document.getElementById('home-featured')!;
+    const trendingEl = document.getElementById('home-trending')!;
+    const categoriesEl = document.getElementById('home-categories')!;
+    const latestEl = document.getElementById('home-latest')!;
+    const authorsEl = document.getElementById('home-authors')!;
+
+    latestEl.innerHTML = skeletonCards(6);
+    trendingEl.innerHTML = '';
+
+    const catMap = new Map<string, any>();
+    const authorMap = new Map<string, any>();
+
+    // Categories + authors first (cheap lookups for card rendering).
+    apiGet('/api/categories').then((res: any) => {
+      for (const c of res?.data ?? []) catMap.set(c.id, c);
+      renderCategories(res?.data ?? []);
+    }).catch(() => renderCategories([]));
+
+    apiGet('/api/authors').then((res: any) => {
+      for (const a of res?.data ?? []) authorMap.set(a.id, a);
+      renderAuthors(res?.data ?? []);
+    }).catch(() => renderAuthors([]));
+
+    function renderCategories(cats: any[]) {
+      if (!cats.length) { categoriesEl.innerHTML = ''; return; }
+      categoriesEl.innerHTML = cats.map((cat: any) => `
+        <a
+          href="/tech/category/${encodeURIComponent(cat.slug)}"
+          class="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium hover:border-primary/40 hover:bg-surface-muted transition-colors tap"
+        >
+          <span class="h-2 w-2 rounded-full" style="background:${esc(cat.color ?? 'var(--color-primary)')};"></span>
+          ${esc(cat.name)}
+          ${Number(cat.postCount ?? 0) > 0 ? `<span class="text-xs text-muted">${fmt(cat.postCount)}</span>` : ''}
+        </a>`).join('');
+    }
+
+    function renderAuthors(authors: any[]) {
+      if (!authors.length) { authorsEl.innerHTML = ''; return; }
+      authorsEl.innerHTML = authors.map((author: any) => `
+        <a href="/tech/authors/${encodeURIComponent(author.slug)}" class="block">
+          <div class="rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:bg-surface-muted transition-colors">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold" style="background: rgb(5,179,77,0.12); color: var(--color-primary);">${esc(String(author.name ?? 'A').charAt(0))}</span>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-bold text-sm truncate">${esc(author.name)}</h3>
+              ${author.role ? `<p class="text-xs text-primary font-medium">${esc(author.role)}</p>` : ''}
+              ${author.bio ? `<p class="text-xs text-muted clamp-1 mt-0.5">${esc(author.bio)}</p>` : ''}
+            </div>
+          </div>
+        </a>`).join('');
+    }
+
+    function fmt(n: unknown): string {
+      const v = Number(n ?? 0);
+      if (v < 1000) return String(v);
+      return (v / 1000).toFixed(1) + 'k';
+    }
+
+    // Featured band: /api/posts?featured=true
+    apiGet('/api/posts?featured=true&limit=3').then((res: any) => {
+      const featured: any[] = res?.data ?? [];
+      if (!featured.length) { featuredEl.innerHTML = ''; return; }
+      const hero = featured[0];
+      const rest = featured.slice(1);
+      featuredEl.innerHTML =
+        postCard(hero, catMap.get(hero.categoryId), authorMap.get(hero.authorId), 'featured') +
+        (rest.length ? `<div class="grid gap-4 sm:grid-cols-2 mt-4">${rest.map((p) => postCard(p, catMap.get(p.categoryId), authorMap.get(p.authorId))).join('')}</div>` : '');
+    }).catch((err) => { featuredEl.innerHTML = errorState(err); });
+
+    // Trending: /api/posts?sort=trending
+    apiGet('/api/posts?sort=trending&limit=3').then((res: any) => {
+      const posts: any[] = res?.data ?? [];
+      trendingEl.innerHTML = posts.map((p) => postCard(p, catMap.get(p.categoryId), authorMap.get(p.authorId))).join('');
+    }).catch(() => { trendingEl.innerHTML = ''; });
+
+    // Latest grid: newest posts
+    apiGet('/api/posts?sort=newest&limit=6').then((res: any) => {
+      const posts: any[] = res?.data ?? [];
+      if (!posts.length) {
+        latestEl.innerHTML = emptyState('No posts yet — be the first to publish on Birr Tech Blog.');
+        return;
+      }
+      latestEl.innerHTML = posts.map((p) => postCard(p, catMap.get(p.categoryId), authorMap.get(p.authorId))).join('');
+    }).catch((err) => {
+      latestEl.innerHTML = errorState(err);
+    });
+
+    void badgeMuted; void esc; // retained helpers
+  })();
+
+  // Newsletter form (home section) → POST /api/subscribers
+  document.getElementById('home-newsletter')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const msgEl = document.getElementById('home-newsletter-msg') as HTMLParagraphElement;
+    const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      msgEl.textContent = 'Please enter a valid email address.';
+      return;
+    }
+    const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      await apiPost('/api/subscribers', { email }, { auth: false });
+      msgEl.textContent = 'Check your inbox to confirm your subscription.';
+      form.reset();
+    } catch (err: any) {
+      msgEl.textContent = err?.message || 'Subscription failed — please try again.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>

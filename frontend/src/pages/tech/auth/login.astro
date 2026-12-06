@@ -1,0 +1,31 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+import AuthForm from '@components/AuthForm.tsx';
+// BismiLLAH — CF Pages zero-worker static shell. The AuthForm island reads
+// the ?redirect= param client-side and posts to /api/auth/login on the
+// BirrStack pair backend, storing the fleet JWT (birrblogs_token).
+---
+<AppLayout title="Log in — Birr Tech Blog" description="Log in to your Birr Tech Blog account." maxWidth="narrow" showBottomNav={false} showFooter={false} noindex>
+  <div class="flex min-h-[80dvh] items-center justify-center py-8">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <a href="/tech" class="inline-flex items-center gap-2 mb-6" aria-label="Birr Tech Blog home">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl text-white font-black" style="background: linear-gradient(135deg, var(--color-primary), var(--color-accent));">H</span>
+        </a>
+        <h1 class="text-2xl font-black tracking-tight">Welcome back</h1>
+        <p class="mt-1.5 text-sm text-muted">Log in to continue reading and writing.</p>
+      </div>
+
+      <AuthForm mode="login" client:load />
+
+      <p class="mt-4 text-center text-sm">
+        <a href="/tech/auth/forgot" class="text-muted hover:text-primary transition-colors">Forgot your password?</a>
+      </p>
+
+      <p class="mt-4 text-center text-sm text-muted">
+        Don't have an account?
+        <a href="/tech/auth/signup" class="ml-1 font-medium text-primary hover:underline">Sign up</a>
+      </p>
+    </div>
+  </div>
+</AppLayout>

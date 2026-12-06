@@ -1,24 +1,61 @@
 # BismiLLAH — CF Pages _redirects (static asset serving layer — ZERO workers/functions).
-# Detail pages are client-rendered shells: any /<section>/<slug> URL rewrites (200)
-# to the view shell; the shell reads window.location (or ?slug=) and fetches the
-# item live from the BirrStack pair backend. Existing static assets ALWAYS take
-# precedence over these rules, so index pages (/blog/, /series/, /docs/ …) serve
-# directly from dist.
 #
-# ── CMS pages (top-level slugs EXCLUDING reserved paths: /blog /series /archive
-#    /docs /faq /contact /membership /support /auth /account /admin /notifications
-#    /unsubscribe /offline /p /tag /category /authors — those are app routes) ──
-/about                    /p/view/?slug=about    200
-/privacy                  /p/view/?slug=privacy  200
-/terms                    /p/view/?slug=terms    200
-# Any other top-level page slug can be served via /p/<slug>:
-/p/*                      /p/view/?slug=:splat   200
-# ── Detail shells ──
-/blog/*                   /blog/view/            200
-/series/*                 /series/view/          200
-/archive/*                /archive/view/         200
-/docs/*                   /docs/view/?slug=:splat 200
-/category/*               /category/view/?slug=:splat 200
-/tag/*                    /tag/view/?slug=:splat 200
-/authors/*                /authors/view/?slug=:splat 200
-/support/*                /support/view/?slug=:splat 200
+# Two-blog architecture (BismiLLAH, 1448 AH): the ROOT / is the neutral BirrBlogs
+# portal; the TECH blog lives under /tech/** and the TADHKIROH blog under
+# /tadhkiroh/**. Detail pages are client-rendered shells: any /<section>/<slug>
+# URL rewrites (200) to the view shell; the shell reads window.location (or
+# ?slug=) and fetches the item live from the BirrStack fleet API. Existing
+# static assets ALWAYS take precedence over these rules.
+#
+# ── TECH detail shells (client-rendered; zero workers) ──
+/tech/about                    /tech/p/view/?slug=about    200
+/tech/privacy                  /tech/p/view/?slug=privacy  200
+/tech/terms                    /tech/p/view/?slug=terms    200
+# Any other tech CMS page slug is served via /tech/p/<slug>:
+/tech/p/*                      /tech/p/view/?slug=:splat   200
+# Tech content shells:
+/tech/blog/*                   /tech/blog/view/            200
+/tech/series/*                 /tech/series/view/          200
+/tech/archive/*                /tech/archive/view/         200
+/tech/docs/*                   /tech/docs/view/?slug=:splat 200
+/tech/category/*               /tech/category/view/?slug=:splat 200
+/tech/tag/*                    /tech/tag/view/?slug=:splat 200
+/tech/authors/*                /tech/authors/view/?slug=:splat 200
+/tech/support/*                /tech/support/view/?slug=:splat 200
+#
+# ── TADHKIROH detail shells (client-rendered; realtime fleet /api/tadhkiroh/*) ──
+/tadhkiroh/blog/*              /tadhkiroh/blog/view/       200
+/tadhkiroh/archive/*           /tadhkiroh/archive/view/    200
+/tadhkiroh/category/*          /tadhkiroh/category/view/?slug=:splat 200
+/tadhkiroh/tag/*               /tadhkiroh/tag/view/?slug=:splat 200
+/tadhkiroh/authors/*           /tadhkiroh/authors/view/?slug=:splat 200
+#
+# ── Legacy root URLs → /tech (pre-portal links, incl. fleet email links to
+#    /auth/verify, /auth/reset, /unsubscribe — 301, kept working) ──
+/auth                          /tech/auth            301
+/auth/*                        /tech/auth/:splat     301
+/account                       /tech/account         301
+/account/*                     /tech/account/:splat  301
+/admin                         /tech/admin           301
+/admin/*                       /tech/admin/:splat    301
+/notifications                 /tech/notifications   301
+/unsubscribe                   /tech/unsubscribe     301
+/blog                          /tech/blog            301
+/blog/*                        /tech/blog/:splat     301
+/series                        /tech/series          301
+/series/*                      /tech/series/:splat   301
+/archive                       /tech/archive         301
+/archive/*                     /tech/archive/:splat  301
+/docs                          /tech/docs            301
+/docs/*                        /tech/docs/:splat     301
+/faq                           /tech/faq             301
+/contact                       /tech/contact         301
+/membership                    /tech/membership      301
+/category/*                    /tech/category/:splat 301
+/tag/*                         /tech/tag/:splat      301
+/authors/*                     /tech/authors/:splat  301
+/support/*                     /tech/support/:splat  301
+/p/*                           /tech/p/:splat        301
+/about                         /tech/about           301
+/privacy                       /tech/privacy         301
+/terms                         /tech/terms           301

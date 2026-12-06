@@ -8,11 +8,11 @@ interface NavLink {
 }
 
 const navLinks: NavLink[] = [
-  { label: 'Home', href: '/' },
-  { label: 'Articles', href: '/blog' },
-  { label: 'Series', href: '/series' },
-  { label: 'Archive', href: '/archive' },
-  { label: 'About', href: '/about' },
+  { label: 'Home', href: '/tech' },
+  { label: 'Articles', href: '/tech/blog' },
+  { label: 'Series', href: '/tech/series' },
+  { label: 'Archive', href: '/tech/archive' },
+  { label: 'About', href: '/tech/about' },
 ];
 
 const pathname = Astro.url.pathname;
@@ -20,7 +20,7 @@ const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.st
 ---
 <header class="sticky top-0 z-50 pt-safe tech-header">
   <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-    <a href="/" class="brand-badge tap" aria-label="Birr Tech Blog home">
+    <a href="/tech" class="brand-badge tap" aria-label="Birr Tech Blog home">
       <span class="mark" aria-hidden="true">B</span>
       <span>BIRR TECH <span class="text-primary-strong">BLOG</span></span>
       <span class="env hidden md:inline">v1.0</span>
@@ -33,7 +33,7 @@ const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.st
     </nav>
 
     <div class="flex items-center gap-2">
-      <form action="/blog" method="GET" role="search" class="hidden xl:flex items-center relative">
+      <form action="/tech/blog" method="GET" role="search" class="hidden xl:flex items-center relative">
         <input
           type="search"
           name="q"
@@ -49,8 +49,8 @@ const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.st
       <!-- Auth area is hydrated client-side from the fleet pair backend
            (/api/auth/me with the birrblogs_token Bearer JWT). -->
       <div id="header-auth-area" class="flex items-center gap-2">
-        <a href="/auth/login" class="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-muted transition-colors">Log in</a>
-        <a href="/auth/signup" class="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary-strong transition-colors tap">Sign up</a>
+        <a href="/tech/auth/login" class="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-muted hover:text-foreground hover:bg-surface-muted transition-colors">Log in</a>
+        <a href="/tech/auth/signup" class="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary-strong transition-colors tap">Sign up</a>
       </div>
     </div>
   </div>
@@ -82,7 +82,7 @@ const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.st
     const initial = String(label).charAt(0).toUpperCase();
 
     const chip = document.createElement('a');
-    chip.href = '/account';
+    chip.href = '/tech/account';
     chip.className = 'flex items-center gap-2 rounded-lg border border-border bg-surface pl-1 pr-3 py-1 hover:bg-surface-muted transition-colors tap';
     chip.setAttribute('aria-label', `Account: ${label}`);
     chip.innerHTML = `
@@ -90,7 +90,7 @@ const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.st
       <span class="hidden sm:inline text-sm font-medium text-foreground max-w-[100px] truncate">${esc(label)}</span>`;
 
     const bell = document.createElement('a');
-    bell.href = '/notifications';
+    bell.href = '/tech/notifications';
     bell.className = 'relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:text-foreground hover:bg-surface-muted transition-colors tap';
     bell.setAttribute('aria-label', `Notifications${unread > 0 ? ` (${unread} unread)` : ''}`);
     bell.innerHTML = `

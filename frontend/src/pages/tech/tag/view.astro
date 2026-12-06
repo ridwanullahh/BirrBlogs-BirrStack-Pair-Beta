@@ -1,0 +1,52 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. /tag/<slug> rewrites here
+// via _redirects (?slug=:splat); the shell fetches tagged posts live from
+// /api/posts?tag=<slug> on the BirrStack pair backend.
+---
+<AppLayout title="Tag — Birr Tech Blog" description="Browse articles with this tag on Birr Tech Blog.">
+  <a href="/tech/blog" class="text-sm font-medium mb-6 inline-flex items-center gap-1 text-primary hover:underline tap">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to articles
+  </a>
+
+  <div class="mb-6">
+    <h1 id="tag-title" class="text-2xl sm:text-3xl font-black tracking-tight"><span class="text-primary">#</span><span id="tag-name">…</span></h1>
+    <p id="tag-subtitle" class="mt-1 text-sm text-muted">Articles tagged with this topic.</p>
+  </div>
+  <div id="tag-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, skeletonCards } from '@lib/api-fleet';
+  import { postCard } from '@lib/ui';
+
+  const slug = new URLSearchParams(window.location.search).get('slug')
+    || (window.location.pathname.match(/^\/tech\/tag\/([^/]+)\/?$/)?.[1] ? decodeURIComponent(window.location.pathname.match(/^\/tech\/tag\/([^/]+)\/?$/)![1]) : '');
+
+  (async function load() {
+    const grid = document.getElementById('tag-grid') as HTMLDivElement;
+    const nameEl = document.getElementById('tag-name') as HTMLElement;
+    if (!slug) {
+      grid.className = '';
+      grid.innerHTML = emptyState('No tag selected — browse tags from the blog page.');
+      return;
+    }
+    nameEl.textContent = slug.replace(/-/g, ' ');
+    document.title = `#${slug.replace(/-/g, ' ')} — Birr Tech Blog`;
+    grid.innerHTML = skeletonCards(6);
+    try {
+      const res = await apiGet('/api/posts?tag=' + encodeURIComponent(slug) + '&limit=50&sort=newest');
+      const posts: any[] = res?.data ?? [];
+      if (!posts.length) {
+        grid.className = '';
+        grid.innerHTML = emptyState('No articles with this tag yet.');
+        return;
+      }
+      grid.innerHTML = posts.map((p) => postCard(p)).join('');
+    } catch (err) {
+      grid.className = '';
+      grid.innerHTML = errorState(err);
+    }
+  })();
+</script>

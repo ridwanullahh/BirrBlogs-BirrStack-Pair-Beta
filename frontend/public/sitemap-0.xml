@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- BismiLLAH — static main-route sitemap. Main navigable routes only; NO
-     post URLs (the static zero-worker frontend cannot enumerate live post
-     slugs at build time without fetching — documented honestly in worklog). -->
+<!-- BismiLLAH — static main-route sitemap (two-blog architecture). Main
+     navigable routes only; NO post URLs (the static zero-worker frontend
+     cannot enumerate live post slugs at build time without fetching —
+     documented honestly in worklog). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://birrblogs.pages.dev/</loc></url>
-  <url><loc>https://birrblogs.pages.dev/blog</loc></url>
-  <url><loc>https://birrblogs.pages.dev/series</loc></url>
-  <url><loc>https://birrblogs.pages.dev/archive</loc></url>
-  <url><loc>https://birrblogs.pages.dev/docs</loc></url>
-  <url><loc>https://birrblogs.pages.dev/faq</loc></url>
-  <url><loc>https://birrblogs.pages.dev/contact</loc></url>
-  <url><loc>https://birrblogs.pages.dev/membership</loc></url>
-  <url><loc>https://birrblogs.pages.dev/about</loc></url>
-  <url><loc>https://birrblogs.pages.dev/privacy</loc></url>
-  <url><loc>https://birrblogs.pages.dev/terms</loc></url>
-  <url><loc>https://birrblogs.pages.dev/auth/login</loc></url>
-  <url><loc>https://birrblogs.pages.dev/auth/signup</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/blog</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/series</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/archive</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/docs</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/faq</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/contact</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/membership</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/about</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/privacy</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/terms</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/auth/login</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tech/auth/signup</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tadhkiroh</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tadhkiroh/blog</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tadhkiroh/archive</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tadhkiroh/about</loc></url>
+  <url><loc>https://birrblogs.pages.dev/tadhkiroh/contact</loc></url>
 </urlset>

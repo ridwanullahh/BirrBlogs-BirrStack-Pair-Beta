@@ -1,0 +1,88 @@
+---
+import TadhkirohLayout from '@layouts/TadhkirohLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell (Tadhkiroh home). Static hero
+// copy; the featured post, latest grid and category chips hydrate client-side
+// from the fleet API's Tadhkiroh read surface (/api/tadhkiroh/*) via
+// /app-config.js API_BASE. Zero baking, zero workers, realtime only.
+---
+<TadhkirohLayout title="Tadhkiroh — Reminders that soften the heart" description="A contemplative reading journal for the Ummah — reflective essays on iman, character and purposeful living, published with adab.">
+  <!-- Hero: deep emerald band (fleet two-blog identity) -->
+  <section class="tk-hero mb-8 px-6 py-12 sm:px-12 sm:py-16">
+    <span class="tk-kicker" style="color:#E9D48A;">A BirrBlogs publication</span>
+    <h1 class="mt-4 text-3xl sm:text-5xl font-bold tracking-tight max-w-2xl" style="font-family:'Fraunces',Georgia,serif;">
+      Read slowly. <span style="color:#E9D48A;">Reflect deeply.</span>
+    </h1>
+    <p class="mt-4 text-base sm:text-lg max-w-xl text-pretty" style="color:#D7E6D3;">
+      Tadhkiroh is a contemplative reading journal for the Ummah — reflective essays on iman, character and purposeful living, published with adab.
+    </p>
+    <div class="mt-7 flex flex-wrap gap-3">
+      <a href="/tadhkiroh/blog" class="inline-flex h-11 items-center justify-center rounded-xl px-6 text-sm font-semibold text-white transition-colors tap" style="background:#C9A227;">Read the journal</a>
+      <a href="/tadhkiroh/archive" class="inline-flex h-11 items-center justify-center rounded-xl border px-6 text-sm font-semibold transition-colors tap" style="border-color:#2E5C44;color:#D7E6D3;">Browse the archive</a>
+    </div>
+  </section>
+
+  <!-- Featured (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="tk-kicker">Featured</h2>
+      <a href="/tadhkiroh/blog" class="text-sm font-semibold hover:underline" style="color:var(--color-primary-strong);">View all</a>
+    </div>
+    <div id="tk-home-featured"></div>
+  </section>
+
+  <!-- Latest posts (hydrated) -->
+  <section class="mb-10" aria-live="polite">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="tk-kicker">Latest posts</h2>
+      <a href="/tadhkiroh/blog" class="text-sm font-semibold hover:underline" style="color:var(--color-primary-strong);">View all</a>
+    </div>
+    <div id="tk-home-latest" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+
+  <!-- Categories chips (hydrated) -->
+  <section class="mb-6" aria-live="polite">
+    <h2 class="tk-kicker mb-4">Browse by category</h2>
+    <div id="tk-home-categories" class="flex flex-wrap gap-2"></div>
+  </section>
+</TadhkirohLayout>
+
+<script>
+  import { tkPosts, tkCategories, tkPostCard, tkCategoryChip, TK_THEME, skeletonCards, emptyState, errorState, esc } from '@lib/tadhkiroh';
+
+  (async function loadTadhkirohHome() {
+    const featuredEl = document.getElementById('tk-home-featured')!;
+    const latestEl = document.getElementById('tk-home-latest')!;
+    const categoriesEl = document.getElementById('tk-home-categories')!;
+
+    latestEl.innerHTML = skeletonCards(6);
+
+    // Featured band: /api/tadhkiroh/posts?featured=true
+    tkPosts({ featured: 'true', limit: 1 }).then((res) => {
+      const [hero] = res.data;
+      if (!hero) { featuredEl.innerHTML = ''; return; }
+      featuredEl.innerHTML = tkPostCard(hero, 'featured');
+    }).catch((err) => { featuredEl.innerHTML = errorState(err); });
+
+    // Latest grid: newest published tadhkiroh posts.
+    tkPosts({ limit: 6 }).then((res) => {
+      if (!res.data.length) {
+        latestEl.innerHTML = '';
+        latestEl.className = '';
+        latestEl.innerHTML = emptyState('No posts yet — the first reflection is on its way.');
+        return;
+      }
+      latestEl.innerHTML = res.data.map((p) => tkPostCard(p)).join('');
+    }).catch((err) => {
+      latestEl.className = '';
+      latestEl.innerHTML = errorState(err);
+    });
+
+    // Category chips.
+    tkCategories().then((cats) => {
+      if (!cats.length) { categoriesEl.innerHTML = ''; return; }
+      categoriesEl.innerHTML = cats.map((cat) => tkCategoryChip(cat, false, `/tadhkiroh/blog?category=${encodeURIComponent(cat.slug ?? '')}`)).join('');
+    }).catch(() => { categoriesEl.innerHTML = ''; });
+
+    void TK_THEME; void esc; // retained helpers
+  })();
+</script>

@@ -150,7 +150,7 @@ export function isAdmin(user: MemberUser | null): boolean {
 
 // Redirect to login preserving the current path (member gate helper).
 export function loginRedirect(): void {
-  window.location.href = '/auth/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+  window.location.href = '/tech/auth/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
 }
 
 // Formatting helpers shared by hydrated pages.

@@ -1,0 +1,314 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The blog list hydrates
+// client-side from /api/posts (?page&limit&category&tag&author&search&sort)
+// on the BirrStack pair backend; filters/search/sort/pagination all run in
+// the browser against the live API (no prerendered data).
+---
+<AppLayout title="Blog — Birr Tech Blog" description="Browse all articles on Birr Tech Blog — faith, technology, productivity, and more.">
+  <!-- Page header -->
+  <div class="mb-6">
+    <h1 id="blog-title" class="text-2xl sm:text-3xl font-black tracking-tight">Explore articles</h1>
+    <p id="blog-subtitle" class="mt-1 text-sm text-muted">on faith, technology, productivity, and purposeful living.</p>
+  </div>
+
+  <!-- Search + filters (all client-side against the pair API) -->
+  <div class="mb-6 space-y-3">
+    <form id="blog-search-form" class="relative">
+      <input
+        type="search"
+        id="blog-q"
+        placeholder="Search articles..."
+        class="w-full h-11 pl-4 pr-12 rounded-xl border border-border bg-surface text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-ring"
+      />
+      <button type="submit" class="absolute right-1.5 top-1.5 h-8 w-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center tap" aria-label="Search">
+        <span class="text-xs font-bold">Go</span>
+      </button>
+    </form>
+
+    <!-- Category chips (hydrated from /api/categories) -->
+    <div id="blog-category-chips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Category filter"></div>
+
+    <!-- Extended filters: author, tag, published-date window -->
+    <form id="blog-filter-form" class="flex flex-wrap items-center gap-2">
+      <label class="sr-only" for="filter-author">Author</label>
+      <select id="filter-author" class="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
+        <option value="">All authors</option>
+      </select>
+      <label class="sr-only" for="filter-tag">Tag</label>
+      <select id="filter-tag" class="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
+        <option value="">All tags</option>
+      </select>
+      <label class="sr-only" for="filter-from">From</label>
+      <input id="filter-from" type="date" class="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+      <span class="text-xs text-muted">to</span>
+      <label class="sr-only" for="filter-to">To</label>
+      <input id="filter-to" type="date" class="h-9 rounded-lg border border-border bg-surface px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+      <button type="submit" class="h-9 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary-strong transition-colors tap">Apply</button>
+      <a id="filter-reset" href="/tech/blog" class="h-9 inline-flex items-center rounded-lg border border-border bg-surface px-3 text-xs font-medium text-muted hover:text-foreground tap">Reset</a>
+    </form>
+
+    <!-- Sort -->
+    <div id="blog-sort" class="flex items-center gap-2">
+      <span class="text-xs text-muted font-medium">Sort:</span>
+      <a href="/tech/blog" data-sort="newest" class="sort-link rounded-lg px-2.5 py-1 text-xs font-medium transition-colors tap text-muted hover:text-foreground">Latest</a>
+      <a href="/tech/blog" data-sort="trending" class="sort-link rounded-lg px-2.5 py-1 text-xs font-medium transition-colors tap text-muted hover:text-foreground">Popular</a>
+      <a href="/tech/blog" data-sort="featured" class="sort-link rounded-lg px-2.5 py-1 text-xs font-medium transition-colors tap text-muted hover:text-foreground">Featured</a>
+    </div>
+  </div>
+
+  <!-- Posts grid -->
+  <div id="blog-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8" aria-live="polite"></div>
+
+  <!-- Pagination -->
+  <nav id="blog-pagination" class="flex items-center justify-center gap-2" aria-label="Pagination"></nav>
+
+  <!-- Newsletter confirmation banner (fleet confirm redirect lands here:
+       /blog?newsletter=confirmed|failed&email=…) -->
+  <div id="newsletter-banner" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-sm rounded-xl border border-border bg-surface shadow-float px-4 py-3 text-sm"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState, skeletonCards, fmtDate } from '@lib/api-fleet';
+  import { postCard } from '@lib/ui';
+
+  const PER_PAGE = 12;
+
+  function params(): URLSearchParams {
+    return new URLSearchParams(window.location.search);
+  }
+
+  let categories: any[] = [];
+  const catMap = new Map<string, any>();
+  let authors: any[] = [];
+
+  function buildUrl(overrides: Record<string, string | undefined>): string {
+    const p = params();
+    for (const [k, v] of Object.entries(overrides)) {
+      if (v === undefined || v === '') p.delete(k);
+      else p.set(k, v);
+    }
+    p.delete('newsletter'); p.delete('email'); // transient banner params
+    const qs = p.toString();
+    return qs ? `/blog?${qs}` : '/tech/blog';
+  }
+
+  function renderChips() {
+    const active = params().get('category') ?? '';
+    const el = document.getElementById('blog-category-chips')!;
+    const chips = [
+      `<a href="${buildUrl({ category: undefined, page: undefined })}" class="inline-flex shrink-0 items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors tap ${!active ? 'border-primary bg-primary-soft text-primary' : 'border-border bg-surface text-muted hover:text-foreground'}">All</a>`,
+      ...categories.map((cat: any) => `
+        <a href="${buildUrl({ category: cat.slug, page: undefined })}" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors tap ${active === cat.slug ? 'border-primary bg-primary-soft text-primary' : 'border-border bg-surface text-muted hover:text-foreground'}">
+          <span class="h-1.5 w-1.5 rounded-full" style="background:${esc(cat.color ?? 'var(--color-primary)')};"></span>
+          ${esc(cat.name)}
+        </a>`),
+    ];
+    el.innerHTML = chips.join('');
+  }
+
+  function renderSort() {
+    const active = params().get('sort') ?? 'newest';
+    document.querySelectorAll<HTMLAnchorElement>('.sort-link').forEach((a) => {
+      const isActive = (a.dataset.sort ?? 'newest') === active;
+      a.href = buildUrl({ sort: isActive ? undefined : a.dataset.sort, page: undefined });
+      a.className = `sort-link rounded-lg px-2.5 py-1 text-xs font-medium transition-colors tap ${isActive ? 'bg-surface text-foreground border border-border' : 'text-muted hover:text-foreground'}`;
+    });
+  }
+
+  function renderPagination(page: number, totalPages: number) {
+    const el = document.getElementById('blog-pagination')!;
+    if (totalPages <= 1) { el.innerHTML = ''; return; }
+    el.innerHTML = `
+      ${page > 1 ? `<a href="${buildUrl({ page: String(page - 1) })}" class="inline-flex h-9 items-center rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-muted tap">Previous</a>` : ''}
+      <span class="text-sm text-muted px-2">Page ${page} of ${totalPages}</span>
+      ${page < totalPages ? `<a href="${buildUrl({ page: String(page + 1) })}" class="inline-flex h-9 items-center rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-muted tap">Next</a>` : ''}`;
+  }
+
+  async function load() {
+    const grid = document.getElementById('blog-grid')!;
+    const p = params();
+    const query = (p.get('q') ?? '').trim();
+    const categorySlug = p.get('category') ?? '';
+    const tag = p.get('tag') ?? '';
+    const author = p.get('author') ?? '';
+    const from = p.get('from') ?? '';
+    const to = p.get('to') ?? '';
+    const sort = p.get('sort') ?? (query ? 'newest' : 'newest');
+    const page = Math.max(1, parseInt(p.get('page') ?? '1', 10) || 1);
+
+    // Header copy
+    const titleEl = document.getElementById('blog-title')!;
+    const subEl = document.getElementById('blog-subtitle')!;
+    if (query) titleEl.textContent = `Results for “${query}”`;
+    else {
+      const cat = categories.find((c: any) => c.slug === categorySlug);
+      titleEl.textContent = cat ? cat.name : 'Explore articles';
+    }
+    subEl.textContent = catDescription(categorySlug);
+
+    grid.innerHTML = skeletonCards(6);
+
+    // Build the pair API query.
+    const apiParams = new URLSearchParams();
+    apiParams.set('page', String(page));
+    apiParams.set('limit', String(PER_PAGE));
+    if (sort) apiParams.set('sort', sort === 'featured' ? 'newest' : sort);
+    if (categorySlug) apiParams.set('category', categorySlug);
+    if (tag) apiParams.set('tag', tag);
+    if (author) apiParams.set('author', author);
+    if (query) apiParams.set('search', query);
+
+    try {
+      let res: any;
+      let posts: any[] = [];
+      let total = 0;
+
+      if (query) {
+        // Fleet search endpoint returns ranked results (no pagination).
+        res = await apiGet(`/api/search?q=${encodeURIComponent(query)}`);
+        posts = res?.results ?? [];
+        total = Number(res?.count ?? posts.length);
+        // Client-side narrowing for tag/author/date on search results.
+        posts = applyLocalFilters(posts, { tag, author, from, to });
+        total = posts.length;
+      } else {
+        res = await apiGet('/api/posts?' + apiParams.toString());
+        posts = res?.data ?? [];
+        total = Number(res?.total ?? posts.length);
+        // Apply any local-only filters (tag/author/date) — the API may not
+        // support every combination, so narrowing here keeps results honest.
+        const narrowed = applyLocalFilters(posts, { tag, author, from, to });
+        if (narrowed.length !== posts.length) { posts = narrowed; total = posts.length; }
+      }
+
+      const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
+
+      if (!posts.length) {
+        grid.innerHTML = '';
+        grid.classList.remove('grid', 'gap-4', 'sm:grid-cols-2', 'lg:grid-cols-3');
+        grid.innerHTML = emptyState(query
+          ? `Nothing matched “${query}”. Try different keywords, or clear the filters.`
+          : 'No articles yet — check back soon, new articles are on the way.');
+        renderPagination(page, 1);
+        return;
+      }
+      grid.className = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8';
+      grid.innerHTML = posts.map((post) => postCard(post, catMap.get(post.categoryId), authors.find((a: any) => a.id === post.authorId))).join('');
+      renderPagination(page, query ? 1 : totalPages);
+    } catch (err) {
+      grid.className = 'mb-8';
+      grid.innerHTML = errorState(err);
+      document.getElementById('blog-pagination')!.innerHTML = '';
+    }
+  }
+
+  function catDescription(slug: string): string {
+    if (!slug) return 'on faith, technology, productivity, and purposeful living.';
+    const cat = categories.find((c: any) => c.slug === slug);
+    return cat?.description ? `— ${cat.description}` : 'on faith, technology, productivity, and purposeful living.';
+  }
+
+  function applyLocalFilters(posts: any[], f: { tag: string; author: string; from: string; to: string }): any[] {
+    let out = posts;
+    if (f.tag) {
+      out = out.filter((p) => (p.tags ?? []).some((t: string) => String(t).toLowerCase().replace(/\s+/g, '-') === f.tag || String(t).toLowerCase() === f.tag));
+    }
+    if (f.author) {
+      const a = authors.find((x: any) => x.slug === f.author);
+      if (a) out = out.filter((p) => p.authorId === a.id);
+    }
+    const fromIso = f.from ? new Date(`${f.from}T00:00:00Z`).toISOString() : undefined;
+    const toIso = f.to ? new Date(`${f.to}T23:59:59Z`).toISOString() : undefined;
+    if (fromIso || toIso) {
+      out = out.filter((p) => {
+        const at = p.publishedAt ?? p.createdAt ?? p._created_at;
+        if (!at) return false;
+        if (fromIso && at < fromIso) return false;
+        if (toIso && at > toIso) return false;
+        return true;
+      });
+    }
+    return out;
+  }
+
+  // Static form inputs reflect current params on load.
+  function syncForm() {
+    const p = params();
+    const q = document.getElementById('blog-q') as HTMLInputElement;
+    const fa = document.getElementById('filter-author') as HTMLSelectElement;
+    const ft = document.getElementById('filter-tag') as HTMLSelectElement;
+    const ff = document.getElementById('filter-from') as HTMLInputElement;
+    const fto = document.getElementById('filter-to') as HTMLInputElement;
+    q.value = p.get('q') ?? '';
+    fa.value = p.get('author') ?? '';
+    ft.value = p.get('tag') ?? '';
+    ff.value = p.get('from') ?? '';
+    fto.value = p.get('to') ?? '';
+    const hasFilters = !!(p.get('author') || p.get('tag') || p.get('from') || p.get('to'));
+    const reset = document.getElementById('filter-reset') as HTMLAnchorElement;
+    reset.href = buildUrl({ author: undefined, tag: undefined, from: undefined, to: undefined, page: undefined });
+    reset.style.display = hasFilters ? '' : 'none';
+  }
+
+  (async function boot() {
+    syncForm();
+    renderSort();
+
+    // Hydrate categories + authors + tags for the filter UI.
+    try {
+      const [catRes, authorRes, tagRes] = await Promise.all([
+        apiGet('/api/categories'),
+        apiGet('/api/authors'),
+        apiGet('/api/tags'),
+      ]);
+      categories = catRes?.data ?? [];
+      authors = authorRes?.data ?? [];
+      for (const c of categories) catMap.set(c.id, c);
+      const fa = document.getElementById('filter-author') as HTMLSelectElement;
+      fa.insertAdjacentHTML('beforeend', authors.map((a: any) => `<option value="${esc(a.slug)}">${esc(a.name)}</option>`).join(''));
+      const ft = document.getElementById('filter-tag') as HTMLSelectElement;
+      const tags: any[] = tagRes?.data ?? [];
+      ft.insertAdjacentHTML('beforeend', tags.slice(0, 40).map((t: any) => `<option value="${esc(String(t.slug ?? t.name).toLowerCase())}">#${esc(t.name)}</option>`).join(''));
+      syncForm();
+      renderChips();
+    } catch { /* filter chrome is optional */ }
+
+    document.getElementById('blog-search-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = (document.getElementById('blog-q') as HTMLInputElement).value.trim();
+      window.location.href = buildUrl({ q: q || undefined, page: undefined });
+    });
+    document.getElementById('blog-filter-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+      window.location.href = buildUrl({
+        author: val('filter-author') || undefined,
+        tag: val('filter-tag') || undefined,
+        from: val('filter-from') || undefined,
+        to: val('filter-to') || undefined,
+        page: undefined,
+      });
+    });
+    window.addEventListener('hashchange', load);
+
+    load();
+  })();
+
+  // Newsletter confirm banner — the pair backend redirects
+  // /api/subscribers/confirm?token=… to /blog?newsletter=confirmed|failed.
+  (function newsletterBanner() {
+    const p = new URLSearchParams(window.location.search);
+    const status = p.get('newsletter');
+    if (!status) return;
+    const el = document.getElementById('newsletter-banner');
+    if (!el) return;
+    const ok = status === 'confirmed' || status === 'success';
+    el.classList.remove('hidden');
+    el.innerHTML = ok
+      ? `<span class="font-semibold text-primary">Subscription confirmed.</span> BarakALLAHU feek — you're on the list.`
+      : `<span class="font-semibold text-danger">Subscription link invalid or expired.</span> Try subscribing again from the footer.`;
+    setTimeout(() => el.classList.add('hidden'), 10000);
+    void fmtDate; void esc;
+  })();
+</script>

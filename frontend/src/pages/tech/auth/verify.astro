@@ -1,0 +1,40 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The server-side verify route
+// (/api/auth/verify?token=) redirects to /auth/verify?status=…; the static
+// shell reads the ?status= param client-side and shows the outcome.
+---
+<AppLayout title="Verify email — Birr Tech Blog" description="Confirm your email address." maxWidth="narrow" showBottomNav={false} showFooter={false} noindex>
+  <div class="flex min-h-[80dvh] items-center justify-center py-8">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <a href="/tech" class="inline-flex items-center gap-2 mb-6" aria-label="Birr Tech Blog home">
+          <span class="flex h-10 w-10 items-center justify-center rounded-xl text-white font-black" style="background: linear-gradient(135deg, var(--color-primary), var(--color-accent));">H</span>
+        </a>
+        <h1 id="verify-title" class="text-2xl font-black tracking-tight">Checking your link…</h1>
+        <p id="verify-msg" class="mt-1.5 text-sm text-muted">One moment please.</p>
+        <div id="verify-actions" class="mt-6 hidden flex-col gap-2.5">
+          <a href="/tech/blog" class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white" style="background: var(--color-primary);">Start reading</a>
+          <a href="/tech/account" class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold border border-border">Go to your account</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</AppLayout>
+
+<script>
+  // Outcomes mirror the pair backend's verify redirect statuses.
+  const status = new URLSearchParams(window.location.search).get('status') ?? '';
+  const STATES: Record<string, { ok: boolean; title: string; msg: string }> = {
+    verified: { ok: true, title: 'Email verified', msg: 'AlhamduliLLAH — your email address is confirmed. Your account is fully activated.' },
+    success: { ok: true, title: 'Email verified', msg: 'AlhamduliLLAH — your email address is confirmed. Your account is fully activated.' },
+    invalid: { ok: false, title: 'Link not valid', msg: 'This verification link is invalid or has already been used. If you still need to verify, sign in and request a fresh email from account settings.' },
+    expired: { ok: false, title: 'Link expired', msg: 'This verification link has expired. Sign in and request a fresh verification email from account settings.' },
+  };
+  const state = STATES[status] ?? { ok: false, title: 'Something went wrong', msg: 'We could not verify your email right now. Please try again in a moment.' };
+  const titleEl = document.getElementById('verify-title') as HTMLElement;
+  const msgEl = document.getElementById('verify-msg') as HTMLElement;
+  titleEl.textContent = state.title;
+  msgEl.textContent = state.msg;
+  document.getElementById('verify-actions')?.classList.remove('hidden');
+</script>

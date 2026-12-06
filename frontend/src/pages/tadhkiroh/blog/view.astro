@@ -1,0 +1,157 @@
+---
+import TadhkirohLayout from '@layouts/TadhkirohLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The slug is read from
+// window.location.pathname at RUNTIME (/tadhkiroh/blog/<slug>, rewritten here
+// via _redirects) and the post (with author, category and related) is fetched
+// live from /api/tadhkiroh/posts/:slug on the fleet API. Realtime only — no
+// prerendered data.
+---
+<TadhkirohLayout title="Reflection — Tadhkiroh" description="Read this reflection on Tadhkiroh." maxWidth="narrow">
+  <!-- Reading progress bar -->
+  <div class="fixed top-0 left-0 right-0 h-0.5 z-[60] bg-transparent">
+    <div id="tk-reading-progress" class="h-full transition-[width] duration-100 ease-out" style="width:0%;background:#C9A227;"></div>
+  </div>
+
+  <a href="/tadhkiroh/blog" class="text-sm font-semibold mb-6 inline-flex items-center gap-1 hover:underline tap" style="color:var(--color-primary-strong);">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to the journal
+  </a>
+
+  <article id="tk-post-detail" aria-live="polite"></article>
+
+  <!-- Share (hydrated) -->
+  <section id="tk-post-actions" class="mt-8 hidden"></section>
+
+  <!-- Related (hydrated) -->
+  <section id="tk-related-section" class="mt-12 hidden" aria-live="polite">
+    <h2 class="tk-kicker mb-4">Keep reading</h2>
+    <div id="tk-related-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+</TadhkirohLayout>
+
+<style>
+  .tk-prose-content { color: var(--color-foreground); line-height: 1.85; font-size: 17px; }
+  .tk-prose-content > * + * { margin-top: 1.1em; }
+  .tk-prose-content h1, .tk-prose-content h2, .tk-prose-content h3, .tk-prose-content h4 { font-family: 'Fraunces', Georgia, serif; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; margin-top: 1.6em; color: var(--color-primary-strong); }
+  .tk-prose-content h1 { font-size: 1.7rem; }
+  .tk-prose-content h2 { font-size: 1.4rem; }
+  .tk-prose-content h3 { font-size: 1.15rem; }
+  .tk-prose-content p { color: var(--color-muted); }
+  .tk-prose-content a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 2px; }
+  .tk-prose-content ul, .tk-prose-content ol { padding-left: 1.4em; color: var(--color-muted); }
+  .tk-prose-content ul { list-style: disc; }
+  .tk-prose-content ol { list-style: decimal; }
+  .tk-prose-content blockquote { border-left: 3px solid var(--color-accent); padding-left: 1rem; font-style: italic; color: var(--color-muted); }
+  .tk-prose-content code { background: var(--color-surface-muted); border-radius: 6px; padding: 0.15em 0.4em; font-size: 0.875em; font-family: ui-monospace, 'JetBrains Mono', monospace; }
+  .tk-prose-content pre { background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: 10px; padding: 1rem; overflow-x: auto; }
+  .tk-prose-content pre code { background: transparent; padding: 0; }
+  .tk-prose-content img { border-radius: 10px; max-width: 100%; height: auto; }
+  .tk-prose-content table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+  .tk-prose-content th, .tk-prose-content td { border: 1px solid var(--color-border); padding: 0.5rem 0.75rem; text-align: left; }
+</style>
+
+<script>
+  import { tkPost, tkPostCard, tkPostHref, esc, emptyState, errorState, fmtDate, fmtCount, TK_THEME } from '@lib/tadhkiroh';
+  import { renderMd } from '@lib/api-fleet';
+
+  const slug = (window.location.pathname.match(/^\/tadhkiroh\/blog\/([^/]+)\/?$/) || [])[1]
+    ? decodeURIComponent((window.location.pathname.match(/^\/tadhkiroh\/blog\/([^/]+)\/?$/) || [])[1])
+    : '';
+
+  const detailEl = document.getElementById('tk-post-detail') as HTMLDivElement;
+
+  (async function loadPost() {
+    if (!slug) {
+      detailEl.innerHTML = errorState(new Error('Reflection not found.'));
+      return;
+    }
+    detailEl.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading reflection…</div>`;
+
+    try {
+      const res = await tkPost(slug);
+      const post = res.post;
+      if (!post) {
+        detailEl.innerHTML = emptyState('Reflection not found.');
+        return;
+      }
+
+      document.title = `${post.title} — Tadhkiroh`;
+      const md = document.querySelector('meta[name="description"]');
+      if (md) md.setAttribute('content', post.excerpt || '');
+
+      const author = res.author;
+      const category = res.category;
+      const tags: string[] = post.tags ?? [];
+      const when = fmtDate(post.publishedAt ?? post.createdAt);
+      const cover = post.coverImage || (post as any).coverImageUrl;
+
+      detailEl.innerHTML = `
+        <div class="flex flex-wrap items-center gap-3 mb-4 text-xs text-[var(--color-muted)]">
+          ${category ? `<a href="/tadhkiroh/category/${encodeURIComponent(category.slug ?? '')}" class="rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background:#F3EAD0;color:#A8851B;">${esc(category.name)}</a>` : ''}
+          ${when ? `<span>${when}</span>` : ''}
+          <span>${post.readingMinutes ?? 1} min read</span>
+          ${(post.views ?? 0) > 0 ? `<span>${fmtCount(post.views)} views</span>` : ''}
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-balance mb-4" style="font-family:'Fraunces',Georgia,serif;">${esc(post.title)}</h1>
+        ${post.excerpt ? `<p class="text-base text-[var(--color-muted)] mb-6">${esc(post.excerpt)}</p>` : ''}
+        ${author ? `
+        <div class="flex items-center gap-3 mb-8 pb-8" style="border-bottom:1px solid var(--color-border);">
+          <span class="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold" style="background: var(--color-primary-soft); color: var(--color-primary-strong);">${esc(String(author.name ?? 'A').charAt(0))}</span>
+          <div class="min-w-0">
+            <a href="/tadhkiroh/authors/${encodeURIComponent(author.slug ?? '')}" class="font-semibold text-sm hover:underline">${esc(author.name)}</a>
+            ${author.role ? `<p class="text-xs text-[var(--color-muted)]">${esc(author.role)}</p>` : ''}
+          </div>
+        </div>` : ''}
+        ${cover ? `<img src="${esc(cover)}" alt="${esc(post.coverAlt ?? post.title)}" class="w-full aspect-[16/9] object-cover rounded-lg mb-8" loading="lazy" />` : ''}
+        <div id="tk-article-body" class="tk-prose-content relative">${await renderMd(post.content || '')}</div>
+        ${tags.length ? `
+        <div class="mt-8 flex flex-wrap gap-2">
+          ${tags.map((t) => `<a href="/tadhkiroh/tag/${encodeURIComponent(String(t).toLowerCase().replace(/\s+/g, '-'))}" class="rounded-full px-2 py-0.5 text-[11px] font-semibold hover:opacity-80" style="background:var(--color-surface-muted);color:var(--color-muted);">#${esc(t)}</a>`).join('')}
+        </div>` : ''}`;
+
+      // Share row (client-side share of the canonical URL; the Tadhkiroh
+      // surface is a public read API — likes/bookmarks live on the tech blog).
+      renderShare(`${window.location.origin}${tkPostHref(post)}`);
+
+      // Related posts.
+      const related = res.related ?? [];
+      if (related.length) {
+        document.getElementById('tk-related-section')!.classList.remove('hidden');
+        document.getElementById('tk-related-grid')!.innerHTML = related.map((p) => tkPostCard(p)).join('');
+      }
+    } catch (err) {
+      detailEl.innerHTML = errorState(err);
+    }
+  })();
+
+  function renderShare(shareUrl: string) {
+    const actions = document.getElementById('tk-post-actions')!;
+    actions.classList.remove('hidden');
+    actions.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tk-btn-share" data-url="${esc(shareUrl)}" class="inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold hover:opacity-90 tap text-white" style="background: var(--color-primary);">Share</button>
+        ${(navigator as any).share ? `<button id="tk-btn-native-share" data-url="${esc(shareUrl)}" class="inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold tap" style="border:1px solid var(--color-border);color:var(--color-foreground);background:var(--color-surface);">More</button>` : ''}
+        <span class="text-xs text-[var(--color-muted)]">Jazak Allahu khayran for sharing.</span>
+      </div>`;
+    document.getElementById('tk-btn-share')?.addEventListener('click', async (e) => {
+      const url = (e.currentTarget as HTMLElement).dataset.url ?? window.location.href;
+      try { await navigator.clipboard.writeText(url); (e.currentTarget as HTMLElement).textContent = 'Copied!'; setTimeout(() => { const el = document.getElementById('tk-btn-share'); if (el) el.textContent = 'Share'; }, 2000); } catch { /* clipboard unavailable */ }
+    });
+    document.getElementById('tk-btn-native-share')?.addEventListener('click', async (e) => {
+      const url = (e.currentTarget as HTMLElement).dataset.url ?? window.location.href;
+      try { await (navigator as any).share({ title: document.title, url }); } catch { /* user cancelled */ }
+    });
+  }
+
+  // ── Reading progress (same pattern as the tech post view) ──
+  window.addEventListener('scroll', () => {
+    const bar = document.getElementById('tk-reading-progress');
+    if (!bar) return;
+    const doc = document.documentElement;
+    const max = (doc.scrollHeight - doc.clientHeight) || 1;
+    const pct = Math.min(100, Math.max(0, (doc.scrollTop / max) * 100));
+    bar.style.width = pct.toFixed(1) + '%';
+  }, { passive: true });
+
+  void TK_THEME;
+</script>

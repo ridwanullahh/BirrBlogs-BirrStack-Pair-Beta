@@ -1,0 +1,49 @@
+---
+import AppLayout from '@layouts/AppLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. Documentation hydrates live
+// from /api/docs on the BirrStack pair backend, grouped by category.
+---
+<AppLayout title="Documentation — Birr Tech Blog" description="Guides and how-tos for using Birr Tech Blog — accounts, membership, reading, and writing.">
+  <div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Documentation</h1>
+    <p class="mt-2 text-muted max-w-2xl">Guides for readers and writers — accounts, membership, comments, and more.</p>
+  </div>
+
+  <div id="docs-groups" class="space-y-8" aria-live="polite"></div>
+</AppLayout>
+
+<script>
+  import { apiGet, esc, emptyState, errorState } from '@lib/api-fleet';
+
+  (async function load() {
+    const el = document.getElementById('docs-groups') as HTMLDivElement;
+    el.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading documentation…</div>`;
+    try {
+      const res = await apiGet('/api/docs');
+      const docs: any[] = res?.data ?? [];
+      if (!docs.length) { el.innerHTML = emptyState('No documentation published yet.'); return; }
+
+      const byCategory = new Map<string, any[]>();
+      for (const d of docs) {
+        const cat = String(d.category ?? 'General').replace(/-/g, ' ');
+        const arr = byCategory.get(cat) ?? [];
+        arr.push(d);
+        byCategory.set(cat, arr);
+      }
+
+      el.innerHTML = Array.from(byCategory.entries()).map(([cat, items]) => `
+        <section>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-muted/70 mb-3">${esc(cat)}</h2>
+          <div class="grid gap-3 sm:grid-cols-2">
+            ${items.map((d) => `
+            <a href="/tech/docs/${encodeURIComponent(d.slug)}" class="block rounded-2xl border border-border bg-surface p-5 hover:bg-surface-muted transition-colors tap">
+              <h3 class="font-bold leading-snug">${esc(d.title ?? d.slug)}</h3>
+              ${d.summary || d.excerpt ? `<p class="mt-1.5 text-sm text-muted clamp-2">${esc(d.summary ?? d.excerpt)}</p>` : ''}
+            </a>`).join('')}
+          </div>
+        </section>`).join('');
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>

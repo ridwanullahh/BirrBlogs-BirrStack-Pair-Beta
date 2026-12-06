@@ -1,0 +1,58 @@
+---
+// BismiLLAH — Tadhkiroh footer (deep green per the fleet two-blog identity).
+const year = new Date().getFullYear();
+
+const columns = [
+  {
+    title: 'Read',
+    links: [
+      { label: 'Latest posts', href: '/tadhkiroh/blog' },
+      { label: 'Archive', href: '/tadhkiroh/archive' },
+    ],
+  },
+  {
+    title: 'More',
+    links: [
+      { label: 'About Tadhkiroh', href: '/tadhkiroh/about' },
+      { label: 'Contact', href: '/tadhkiroh/contact' },
+    ],
+  },
+  {
+    title: 'BirrBlogs',
+    links: [
+      { label: 'Portal', href: '/' },
+      { label: 'Tech blog', href: '/tech' },
+      { label: 'Tadhkiroh', href: '/tadhkiroh' },
+    ],
+  },
+];
+---
+<footer class="tk-footer">
+  <div class="rule" aria-hidden="true"></div>
+  <div class="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+    <div class="grid grid-cols-2 gap-8 sm:grid-cols-4">
+      <div class="col-span-2 sm:col-span-1">
+        <a href="/tadhkiroh" class="inline-flex items-baseline gap-1" aria-label="Tadhkiroh home">
+          <span class="text-xl font-bold" style="font-family:'Fraunces',Georgia,serif;color:#F4F8F0;">Tadhkiroh<em style="font-style:normal;color:#C9A227;">.</em></span>
+        </a>
+        <p class="mt-3 text-sm leading-relaxed max-w-xs" style="color:#9FB6A5;">
+          A contemplative reading journal for the Ummah — reflective essays on iman, character and purposeful living, published with adab.
+        </p>
+      </div>
+      {columns.map((col) => (
+        <div>
+          <h3 class="text-[11px] font-bold uppercase tracking-widest" style="color:#C9A227;">{col.title}</h3>
+          <ul class="mt-3 space-y-2">
+            {col.links.map((link) => (
+              <li><a href={link.href} class="text-sm transition-colors" style="color:#C9D6C4;">{link.label}</a></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+    <div class="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-6 sm:flex-row" style="border-color:#1E3A2C;">
+      <p class="text-xs" style="color:#8FA89A;">&copy; {year} Tadhkiroh &middot; a BirrBlogs publication</p>
+      <p class="text-xs" style="color:#8FA89A;">read slowly &middot; reflect deeply &middot; act with ikhlas</p>
+    </div>
+  </div>
+</footer>

@@ -1,11 +1,14 @@
 User-agent: *
 Allow: /
+Disallow: /tech/admin
+Disallow: /tech/account
+Disallow: /tech/auth
 Disallow: /admin
 Disallow: /account
-Disallow: /api
 Disallow: /auth
+Disallow: /api
 
 # Static main-route sitemap (no post URLs — posts are served live from the
-# BirrStack pair backend on the CF Pages zero-worker static frontend, so they
+# BirrStack fleet API on the CF Pages zero-worker static frontend, so they
 # cannot be enumerated at build time without fetching).
 Sitemap: https://birrblogs.pages.dev/sitemap-index.xml

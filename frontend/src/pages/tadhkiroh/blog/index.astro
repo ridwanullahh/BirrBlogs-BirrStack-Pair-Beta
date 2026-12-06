@@ -1,0 +1,209 @@
+---
+import TadhkirohLayout from '@layouts/TadhkirohLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The Tadhkiroh blog list
+// hydrates client-side from /api/tadhkiroh/posts (?page&limit&category&tag&
+// author&search) on the fleet API; filters/search/pagination all run in the
+// browser against the live API (no prerendered data).
+---
+<TadhkirohLayout title="Journal — Tadhkiroh" description="Browse every reflection in the Tadhkiroh journal — iman, character, family, purpose and writing.">
+  <!-- Page header -->
+  <div class="mb-6">
+    <span class="tk-kicker">The journal</span>
+    <h1 id="tk-blog-title" class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight">Every reflection</h1>
+    <p id="tk-blog-subtitle" class="mt-1 text-sm text-[var(--color-muted)]">on iman, character, family, purposeful living and writing with ikhlas.</p>
+  </div>
+
+  <!-- Search + filters (all client-side against the fleet Tadhkiroh surface) -->
+  <div class="mb-6 space-y-3">
+    <form id="tk-blog-search-form" class="relative">
+      <input
+        type="search"
+        id="tk-blog-q"
+        placeholder="Search reflections..."
+        class="w-full h-11 pl-4 pr-12 rounded-lg border bg-[var(--color-surface)] text-[var(--color-foreground)] placeholder:text-[var(--color-muted)]/60 focus:outline-none focus:ring-2"
+        style="border-color: var(--color-border);"
+      />
+      <button type="submit" class="absolute right-1.5 top-1.5 h-8 w-9 rounded-md text-white flex items-center justify-center tap" style="background: var(--color-primary);" aria-label="Search">
+        <span class="text-xs font-bold">Go</span>
+      </button>
+    </form>
+
+    <!-- Category chips (hydrated from /api/tadhkiroh/categories) -->
+    <div id="tk-blog-category-chips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Category filter"></div>
+
+    <!-- Extended filters: author, tag -->
+    <form id="tk-blog-filter-form" class="flex flex-wrap items-center gap-2">
+      <label class="sr-only" for="tk-filter-author">Author</label>
+      <select id="tk-filter-author" class="h-9 rounded-md border bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-foreground)] focus:outline-none focus:ring-2" style="border-color: var(--color-border);">
+        <option value="">All authors</option>
+      </select>
+      <label class="sr-only" for="tk-filter-tag">Tag</label>
+      <select id="tk-filter-tag" class="h-9 rounded-md border bg-[var(--color-surface)] px-2.5 text-xs text-[var(--color-foreground)] focus:outline-none focus:ring-2" style="border-color: var(--color-border);">
+        <option value="">All tags</option>
+      </select>
+      <button type="submit" class="h-9 rounded-md px-3.5 text-xs font-semibold text-white transition-colors tap" style="background: var(--color-primary);">Apply</button>
+      <a id="tk-filter-reset" href="/tadhkiroh/blog" class="h-9 inline-flex items-center rounded-md border bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-foreground)] tap" style="border-color: var(--color-border);">Reset</a>
+    </form>
+  </div>
+
+  <!-- Posts grid -->
+  <div id="tk-blog-grid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8" aria-live="polite"></div>
+
+  <!-- Pagination -->
+  <nav id="tk-blog-pagination" class="flex items-center justify-center gap-2" aria-label="Pagination"></nav>
+</TadhkirohLayout>
+
+<script>
+  import { tkPosts, tkCategories, tkAuthors, tkTags, tkPostCard, tkCategoryChip, skeletonCards, emptyState, errorState, esc } from '@lib/tadhkiroh';
+
+  const PER_PAGE = 12;
+
+  function params(): URLSearchParams {
+    return new URLSearchParams(window.location.search);
+  }
+
+  let categories: any[] = [];
+  let authors: any[] = [];
+
+  function buildUrl(overrides: Record<string, string | undefined>): string {
+    const p = params();
+    for (const [k, v] of Object.entries(overrides)) {
+      if (v === undefined || v === '') p.delete(k);
+      else p.set(k, v);
+    }
+    const qs = p.toString();
+    return qs ? `/tadhkiroh/blog?${qs}` : '/tadhkiroh/blog';
+  }
+
+  function renderChips() {
+    const active = params().get('category') ?? '';
+    const el = document.getElementById('tk-blog-category-chips')!;
+    const all = `<a href="${buildUrl({ category: undefined, page: undefined })}" class="inline-flex shrink-0 items-center rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors tap ${!active ? 'text-white' : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-foreground)]'}" ${!active ? `style="background:var(--color-primary);border-color:transparent;"` : ''}>All</a>`;
+    el.innerHTML = all + categories.map((cat: any) => tkCategoryChip(cat, active === cat.slug, buildUrl({ category: cat.slug, page: undefined }))).join('');
+  }
+
+  function renderPagination(page: number, totalPages: number) {
+    const el = document.getElementById('tk-blog-pagination')!;
+    if (totalPages <= 1) { el.innerHTML = ''; return; }
+    const linkCls = 'inline-flex h-9 items-center rounded-md border bg-[var(--color-surface)] px-3 text-sm font-semibold hover:bg-[var(--color-surface-muted)] tap';
+    el.innerHTML = `
+      ${page > 1 ? `<a href="${buildUrl({ page: String(page - 1) })}" class="${linkCls}" style="border-color:var(--color-border);color:var(--color-foreground);">Previous</a>` : ''}
+      <span class="text-sm text-[var(--color-muted)] px-2">Page ${page} of ${totalPages}</span>
+      ${page < totalPages ? `<a href="${buildUrl({ page: String(page + 1) })}" class="${linkCls}" style="border-color:var(--color-border);color:var(--color-foreground);">Next</a>` : ''}`;
+  }
+
+  async function load() {
+    const grid = document.getElementById('tk-blog-grid')!;
+    const p = params();
+    const query = (p.get('q') ?? '').trim();
+    const categorySlug = p.get('category') ?? '';
+    const tag = p.get('tag') ?? '';
+    const author = p.get('author') ?? '';
+    const page = Math.max(1, parseInt(p.get('page') ?? '1', 10) || 1);
+
+    // Header copy
+    const titleEl = document.getElementById('tk-blog-title')!;
+    const subEl = document.getElementById('tk-blog-subtitle')!;
+    if (query) titleEl.textContent = `Results for “${query}”`;
+    else {
+      const cat = categories.find((c: any) => c.slug === categorySlug);
+      titleEl.textContent = cat ? cat.name : 'Every reflection';
+    }
+    subEl.textContent = catDescription(categorySlug);
+
+    grid.innerHTML = skeletonCards(6);
+
+    // Build the fleet Tadhkiroh API query (author/tag filtering happens
+    // server-side; search narrows title/excerpt on the API too).
+    const apiParams: Record<string, string | number> = { page, limit: PER_PAGE };
+    if (categorySlug) apiParams.category = categorySlug;
+    if (author) apiParams.author = author;
+    if (query) apiParams.search = query;
+
+    try {
+      let res = await tkPosts(apiParams);
+      let posts = res.data;
+      let total = res.total;
+
+      // Local narrowing for tag (the API filters tags in-memory; mirror it here
+      // so the pagination stays honest).
+      if (tag) {
+        posts = posts.filter((post) => (post.tags ?? []).some((t) => String(t).toLowerCase().replace(/\s+/g, '-') === tag || String(t).toLowerCase() === tag));
+        total = posts.length;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
+
+      if (!posts.length) {
+        grid.className = '';
+        grid.innerHTML = emptyState(query
+          ? `Nothing matched “${query}”. Try different keywords, or clear the filters.`
+          : 'No reflections yet — check back soon, new posts are on the way.');
+        renderPagination(page, 1);
+        return;
+      }
+      grid.className = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8';
+      grid.innerHTML = posts.map((post) => tkPostCard(post)).join('');
+      renderPagination(page, totalPages);
+    } catch (err) {
+      grid.className = '';
+      grid.innerHTML = errorState(err);
+      document.getElementById('tk-blog-pagination')!.innerHTML = '';
+    }
+  }
+
+  function catDescription(slug: string): string {
+    if (!slug) return 'on iman, character, family, purposeful living and writing with ikhlas.';
+    const cat = categories.find((c: any) => c.slug === slug);
+    return cat?.description ? `— ${cat.description}` : 'on iman, character, family, purposeful living and writing with ikhlas.';
+  }
+
+  // Static form inputs reflect current params on load.
+  function syncForm() {
+    const p = params();
+    const q = document.getElementById('tk-blog-q') as HTMLInputElement;
+    const fa = document.getElementById('tk-filter-author') as HTMLSelectElement;
+    const ft = document.getElementById('tk-filter-tag') as HTMLSelectElement;
+    q.value = p.get('q') ?? '';
+    fa.value = p.get('author') ?? '';
+    ft.value = p.get('tag') ?? '';
+    const hasFilters = !!(p.get('author') || p.get('tag'));
+    const reset = document.getElementById('tk-filter-reset') as HTMLAnchorElement;
+    reset.href = buildUrl({ author: undefined, tag: undefined, page: undefined });
+    reset.style.display = hasFilters ? '' : 'none';
+  }
+
+  (async function boot() {
+    syncForm();
+
+    // Hydrate categories + authors + tags for the filter UI.
+    try {
+      const [cats, auths, tags] = await Promise.all([tkCategories(), tkAuthors(), tkTags()]);
+      categories = cats;
+      authors = auths;
+      const fa = document.getElementById('tk-filter-author') as HTMLSelectElement;
+      fa.insertAdjacentHTML('beforeend', authors.map((a: any) => `<option value="${esc(a.slug)}">${esc(a.name)}</option>`).join(''));
+      const ft = document.getElementById('tk-filter-tag') as HTMLSelectElement;
+      ft.insertAdjacentHTML('beforeend', tags.slice(0, 40).map((t: any) => `<option value="${esc(String(t.slug ?? t.name).toLowerCase())}">#${esc(t.name)}</option>`).join(''));
+      syncForm();
+      renderChips();
+    } catch { /* filter chrome is optional */ }
+
+    document.getElementById('tk-blog-search-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = (document.getElementById('tk-blog-q') as HTMLInputElement).value.trim();
+      window.location.href = buildUrl({ q: q || undefined, page: undefined });
+    });
+    document.getElementById('tk-blog-filter-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
+      window.location.href = buildUrl({
+        author: val('tk-filter-author') || undefined,
+        tag: val('tk-filter-tag') || undefined,
+        page: undefined,
+      });
+    });
+
+    load();
+  })();
+</script>

@@ -1,0 +1,67 @@
+---
+import TadhkirohLayout from '@layouts/TadhkirohLayout.astro';
+// BismiLLAH — CF Pages zero-worker static shell. The Tadhkiroh archive index
+// fetches published posts live from /api/tadhkiroh/posts and groups them by
+// year/month in the browser; the year/month detail lives at
+// /tadhkiroh/archive/view (see _redirects).
+---
+<TadhkirohLayout title="Archive — Tadhkiroh" description="Browse the Tadhkiroh archive by year and month.">
+  <div class="mb-8">
+    <span class="tk-kicker">Archive</span>
+    <h1 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:'Fraunces',Georgia,serif;">Everything we have published</h1>
+    <p class="mt-2 text-[var(--color-muted)]">organized by date.</p>
+  </div>
+
+  <div id="tk-archive-groups" class="space-y-6" aria-live="polite"></div>
+</TadhkirohLayout>
+
+<script>
+  import { tkPosts, emptyState, errorState } from '@lib/tadhkiroh';
+
+  interface YearGroup { year: number; total: number; months: { month: number; label: string; count: number }[]; }
+
+  (async function load() {
+    const el = document.getElementById('tk-archive-groups') as HTMLDivElement;
+    el.innerHTML = `<div class="py-16 text-center text-sm" style="color: var(--color-muted);">Loading archive…</div>`;
+    try {
+      // Fetch the published pool and group client-side (honest live hydration).
+      const res = await tkPosts({ limit: 100 });
+      const posts = res.data;
+      const yearMap = new Map<number, YearGroup>();
+      for (const post of posts) {
+        const date = new Date(post.publishedAt ?? post.createdAt ?? post._created_at ?? '');
+        if (Number.isNaN(date.getTime())) continue;
+        const y = date.getUTCFullYear();
+        const m = date.getUTCMonth();
+        if (!yearMap.has(y)) yearMap.set(y, { year: y, total: 0, months: [] });
+        const group = yearMap.get(y)!;
+        group.total += 1;
+        const existing = group.months.find((entry) => entry.month === m);
+        if (existing) existing.count += 1;
+        else group.months.push({ month: m, label: date.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }), count: 1 });
+      }
+      const groups = Array.from(yearMap.values())
+        .sort((a, b) => b.year - a.year)
+        .map((g) => ({ ...g, months: g.months.sort((a, b) => b.month - a.month) }));
+
+      if (!groups.length) { el.innerHTML = emptyState('Nothing archived yet — published reflections will appear here by date.'); return; }
+      el.innerHTML = groups.map((group) => `
+        <section class="tk-card p-6">
+          <div class="flex items-baseline justify-between gap-3 mb-4">
+            <a href="/tadhkiroh/archive/${group.year}" class="text-xl font-bold tracking-tight hover:underline tap" style="font-family:'Fraunces',Georgia,serif;color:var(--color-primary-strong);">${group.year}</a>
+            <span class="text-sm text-[var(--color-muted)]">${group.total} ${group.total === 1 ? 'reflection' : 'reflections'}</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${group.months.map(({ month, label, count }) => `
+            <a
+              href="/tadhkiroh/archive/${group.year}/${String(month + 1).padStart(2, '0')}"
+              class="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)] transition-colors tap"
+              style="border:1px solid var(--color-border);"
+            >${label}<span class="text-xs">${count}</span></a>`).join('')}
+          </div>
+        </section>`).join('');
+    } catch (err) {
+      el.innerHTML = errorState(err);
+    }
+  })();
+</script>
